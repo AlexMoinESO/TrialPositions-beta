@@ -1,0 +1,57 @@
+## Title: TrialPositions
+## Author: @AlexMoin
+## APIVersion: 101051
+## AddOnVersion: 23054
+## Version: 2.5.1 Beta
+## IsLibrary: false
+## Description: Create, customize and share Trial and non-Trial assignments with role-aware positions and reusable templates.
+## SavedVariables: TrialPositions_SavedVars
+
+# Keybindings
+data/Bindings.xml
+
+# Data, shared utilities and runtime services
+data/core/TrialPositions_Data.lua
+data/core/TrialPositions_Utils.lua
+data/services/TrialPositions_Group.lua
+data/services/TrialPositions_Chat.lua
+
+# Shared assignment operations, built-in assignment engine and color palettes
+data/core/TrialPositions_AssignmentShared.lua
+data/core/TrialPositions_BuiltInAssignments.lua
+data/themes/TrialPositions_Theme_Palette.lua
+
+# Main window, layout, shared scroll infrastructure, actions, navigation and assignment rendering
+data/ui/TrialPositions_UI_Main.lua
+data/ui/TrialPositions_UI_Layout.lua
+data/ui/TrialPositions_UI_Scroll.lua
+data/ui/TrialPositions_UI_AssignmentRows.lua
+data/ui/TrialPositions_UI_AssignmentActions.lua
+data/ui/TrialPositions_UI_AssignmentDrag.lua
+data/ui/TrialPositions_UI_Navigation.lua
+data/ui/TrialPositions_UI_Assignments.lua
+data/ui/TrialPositions_UI_Menus.lua
+
+# Custom assignment model, dialogs, view, management and data transfer
+data/custom/TrialPositions_Custom_Model.lua
+data/custom/TrialPositions_Custom_Dialogs.lua
+data/custom/TrialPositions_Custom_View.lua
+data/custom/TrialPositions_Custom_Manager.lua
+data/custom/TrialPositions_Custom_Transfer.lua
+
+# Appearance model, exchange, dialog helpers and main settings window
+data/themes/TrialPositions_Theme_Model.lua
+data/themes/TrialPositions_Theme_Transfer.lua
+data/themes/TrialPositions_Theme_UI_Common.lua
+data/themes/TrialPositions_Theme_Dialogs.lua
+data/themes/TrialPositions_Theme_Settings.lua
+
+# Group Event lifecycle
+data/services/TrialPositions_GroupRuntime.lua
+
+# Add-on initialization
+TrialPositions.lua
+
+# This Add-on is not created by, affiliated with, or sponsored by ZeniMax Media Inc. or its affiliates.
+# The Elder Scrolls® and related logos are registered trademarks or trademarks of ZeniMax Media Inc. in the United States
+# and/or other countries. All rights reserved.
