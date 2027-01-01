@@ -1,4 +1,4 @@
-# TrialPositions — Private Beta
+# TrialPositions — Public Beta
 
 **Create, customize, manage and share assignments in The Elder Scrolls Online.**
 
@@ -7,10 +7,10 @@
 ![License](https://img.shields.io/badge/License-Non--Commercial-blue)
 ![Development](https://img.shields.io/badge/Development-AI--Assisted-purple)
 ![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%201-orange)
-![Status](https://img.shields.io/badge/Status-Private%20Beta-orange)
+![Status](https://img.shields.io/badge/Status-public%20Beta-orange)
 
 > [!WARNING]
-> This is a private pre-release of TrialPositions 2.6.0. In-game regression testing is still required. Bugs, unexpected behavior and compatibility issues may occur.
+> This is a public pre-release of TrialPositions 2.6.0. In-game regression testing is still required. Bugs, unexpected behavior and compatibility issues may occur.
 >
 > Back up your TrialPositions saved data before installing the Beta, especially if you intend to return to the stable version. For regular use, the [latest stable release](../../releases/latest) is recommended.
 
@@ -51,7 +51,7 @@ See the [Changelog](TrialPositions/Changelog.txt) for the complete list of chang
 
 ## Installation
 
-1. Obtain the Private Beta ZIP archive.
+1. Obtain the public Beta ZIP archive.
 2. Exit The Elder Scrolls Online and back up your existing TrialPositions saved data in the SavedVariables directory:
 
    `Documents/Elder Scrolls Online/live/SavedVariables/`
@@ -79,7 +79,7 @@ A customizable keybinding for toggling the main window is available in the ESO C
 | Item | Beta information |
 |---|---|
 | Version | 2.6.0 Beta 1 |
-| Release channel | Private Beta |
+| Release channel | public Beta |
 | Date | 2027-01-01 |
 | AddOnVersion | 23067 |
 | Manifest API target | 101051 |
@@ -94,7 +94,7 @@ A customizable keybinding for toggling the main window is available in the ESO C
 
 ## Downloads
 
-The Private Beta is intended for testing and is not the latest stable release.
+The public Beta is intended for testing and is not the latest stable release.
 
 - [GitHub — Latest Stable Release](../../releases/latest)
 - [GitHub — All Releases](../../releases)
@@ -131,7 +131,7 @@ Each published version is identified by its own Git tag and GitHub release.
 - **Stable releases:** `vX.Y.Z`
 - **Pre-releases:** `vX.Y.Z-beta.N`
 
-The latest stable version is available through the GitHub Releases section. Private Beta builds are intended for testing and may be distributed separately.
+The latest stable version is available through the GitHub Releases section. public Beta builds are intended for testing and may be distributed separately.
 
 For detailed information about new features, improvements, bug fixes and compatibility changes, see the [Changelog](TrialPositions/Changelog.txt).
 
@@ -143,7 +143,7 @@ The framework is intended to improve consistency, maintainability, documentation
 
 The author performs in-game testing but has no formal programming background. AI-assisted development and testing do not replace an independent technical audit or guarantee error-free operation.
 
-The AI Disclosure included with this Private Beta retains the previous stable release's development history.
+The AI Disclosure included with this public Beta retains the previous stable release's development history.
 
 For further information, including the AI development history, see the [AI Disclosure](TrialPositions/AI%20Disclosure.txt).
 
