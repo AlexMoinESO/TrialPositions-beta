@@ -12,7 +12,7 @@
 > [!WARNING]
 > This is a public pre-release of TrialPositions 2.6.0. In-game regression testing is still required. Bugs, unexpected behavior and compatibility issues may occur.
 >
-> Back up your TrialPositions saved data before installing the Beta, especially if you intend to return to the stable version. For regular use, the [latest stable release](../../releases/latest) is recommended.
+> Back up your TrialPositions saved data before installing the Beta, especially if you intend to return to the stable version. For regular use, the [latest stable release](https://www.esoui.com/downloads/info5252) is recommended.
 
 ## Overview
 
