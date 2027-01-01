@@ -114,80 +114,65 @@ end
 
 local TPA_SEPARATOR = ";"
 
-local function appendMechanicExport(lines, mechanic)
+local TITLE_MAX_BYTES = 64
+local POSITION_MAX_BYTES = 48
+local MAX_ASSIGNMENTS = 500
+local MAX_GROUPS = 30
 
-    if type(mechanic) ~= "table" or type(mechanic.title) ~= "string" then
-        return false, "EXPORT_INVALID_DATA"
-    end
-    local title = TP.TrimText(mechanic.title, 64)
+-- Old and new formats use the same validated, byte-bounded plain text fields.
+local function validatedText(value, maxBytes)
+    if type(value) ~= "string" or #value > maxBytes or value:find("[|%c]")
+        or not TP.UTF8CharacterCount(value) then return nil end
+    local text = TP.TrimText(value, maxBytes)
+    return text ~= "" and text or nil
+end
+
+local function appendMechanicExport(lines, mechanic, heading)
+    if type(mechanic) ~= "table" then return false, "EXPORT_INVALID_DATA" end
+    local title = validatedText(mechanic.title, TITLE_MAX_BYTES)
     local positions = mechanic.positions
-    if title == "" or type(positions) ~= "table" or #positions < 1 or #positions > 12 then
+    if not title or type(positions) ~= "table" or #positions < 1 or #positions > 12 then
         return false, "EXPORT_INVALID_DATA"
     end
 
-    table.insert(lines, "MECH" .. TPA_SEPARATOR .. hexEncode(title) .. TPA_SEPARATOR .. tostring(#positions))
+    local record = "MECH" .. TPA_SEPARATOR .. hexEncode(title) .. TPA_SEPARATOR .. tostring(#positions)
+    if heading then
+        heading = TP.NormalizeAssignmentHeading(heading)
+        if not heading then return false, "EXPORT_INVALID_DATA" end
+        record = record .. TPA_SEPARATOR .. hexEncode(heading)
+    end
+    table.insert(lines, record)
     for index = 1, #positions do
         local position = positions[index]
-        if type(position) ~= "table" or type(position.name) ~= "string" then
-            return false, "EXPORT_INVALID_DATA"
-        end
-        local positionName = TP.TrimText(position.name, 48)
-        if positionName == "" then
-            return false, "EXPORT_INVALID_DATA"
-        end
+        local positionName = type(position) == "table" and validatedText(position.name, POSITION_MAX_BYTES)
+        if not positionName then return false, "EXPORT_INVALID_DATA" end
         table.insert(lines, "POS" .. TPA_SEPARATOR .. hexEncode(positionName) .. TPA_SEPARATOR .. normalizeRequiredRole(position.role))
     end
     return true
 end
 
-local function resolveExportTrialKey(trialKey)
-    if trialKey == NON_TRIALS_KEY then return "nonTrials" end
-    local zoneId = TP.GetCustomTrialZoneId(trialKey)
-    if zoneId then return "zone", zoneId end
-    return nil
-end
-
-local function serializeMechanics(trialKey, onlyMechanicId)
-    local trialName = TP.GetCustomTrialName(trialKey)
-    if not trialName then
-        return nil, "EXPORT_GROUP_NOT_FOUND"
-    end
-    local kind, value = resolveExportTrialKey(trialKey)
-    local bundleVersion, groupRecord
-    if kind == "zone" then
-        bundleVersion = "BUNDLE;1"
-        groupRecord = "TRIAL;builtin;" .. tostring(value) .. ";" .. hexEncode(trialName)
-    elseif kind == "nonTrials" then
-        bundleVersion = "BUNDLE;2"
-        groupRecord = "TRIAL;nontrial;;" .. hexEncode(trialName)
-    else
-        return nil, "EXPORT_UNSUPPORTED_GROUP"
-    end
-
-    local lines = {"TPA", bundleVersion, groupRecord}
+-- One writer for categorized exports, legacy exports and legacy conversion.
+local function serializeBundle(trials, usesCategories, usesNonTrials)
+    local lines = {"TPA", usesCategories and "BUNDLE;3" or (usesNonTrials and "BUNDLE;2" or "BUNDLE;1")}
     local included = 0
-    for _, mechanic in ipairs(TP.GetCustomMechanics(trialKey)) do
-        if not onlyMechanicId or mechanic.id == onlyMechanicId then
-            local appended, appendError = appendMechanicExport(lines, mechanic)
+    for _, trial in ipairs(trials) do
+        local name = validatedText(TP.TrimText(trial.name, TITLE_MAX_BYTES), TITLE_MAX_BYTES)
+        if not name then return nil, "EXPORT_INVALID_DATA" end
+        local zone = trial.kind == "nontrial" and "" or tostring(trial.zoneId)
+        lines[#lines + 1] = "TRIAL;" .. trial.kind .. ";" .. zone .. ";" .. hexEncode(name)
+        for _, mechanic in ipairs(trial.mechanics) do
+            local heading = usesCategories and trial.headings[mechanic.id] or nil
+            local appended, appendError = appendMechanicExport(lines, mechanic, heading)
             if not appended then return nil, appendError end
             included = included + 1
-            if included > 500 then
-                return nil, "EXPORT_ASSIGNMENT_LIMIT"
-            end
+            if included > MAX_ASSIGNMENTS then return nil, "EXPORT_ASSIGNMENT_LIMIT" end
         end
     end
-    if included == 0 then
-        if onlyMechanicId then
-            return nil, "ASSIGNMENT_CHANGED"
-        end
-        return nil, "EXPORT_EMPTY"
-    end
+    if included == 0 then return nil, "EXPORT_EMPTY_SELECTION" end
     local payload = table.concat(lines, "\n")
-    local code = payload .. "\nCHECK;" .. TP.TransferChecksum(payload)
-    if #code > TPA_TRANSFER_MAX_CHARS then
-        return nil, "EXPORT_SIZE_LIMIT"
-    end
-    return code
+    -- The suffix has a fixed length: newline, CHECK;, eight hexadecimal digits.
+    if #payload + 15 > TPA_TRANSFER_MAX_CHARS then return nil, "EXPORT_SIZE_LIMIT" end
+    return payload .. "\nCHECK;" .. TP.TransferChecksum(payload)
 end
 
 local function serializeSelectedMechanics(selectedItems)
@@ -195,96 +180,110 @@ local function serializeSelectedMechanics(selectedItems)
         return nil, "EXPORT_EMPTY_SELECTION"
     end
 
-    local lines = {"TPA"}
     local grouped, groupOrder = {}, {}
-    local usesNonTrials = false
+    local usesNonTrials, usesCategories, included = false, false, 0
     for _, item in ipairs(selectedItems) do
-        if type(item) ~= "table" or type(item.trialKey) ~= "string" or type(item.mechanic) ~= "table" then
+        if type(item) ~= "table" or type(item.trialKey) ~= "string" or type(item.mechanic) ~= "table"
+            or type(item.mechanic.id) ~= "string" then
             return nil, "ASSIGNMENT_CHANGED"
         end
-        local kind, zoneId = resolveExportTrialKey(item.trialKey)
+        local zoneId = TP.GetCustomTrialZoneId(item.trialKey)
+        local kind = item.trialKey == NON_TRIALS_KEY and "nontrial" or (zoneId and "builtin")
         local trialName = TP.GetCustomTrialName(item.trialKey)
-        if (kind ~= "zone" and kind ~= "nonTrials") or not trialName then
-            return nil, "EXPORT_UNSUPPORTED_GROUP"
-        end
-        if kind == "nonTrials" then usesNonTrials = true end
+        if not kind or not trialName then return nil, "EXPORT_UNSUPPORTED_GROUP" end
+        if kind == "nontrial" then usesNonTrials = true end
         local group = grouped[item.trialKey]
         if not group then
-            group = {kind = kind, zoneId = zoneId, name = trialName, mechanics = {}}
-            grouped[item.trialKey] = group
-            table.insert(groupOrder, item.trialKey)
-        end
-
-        local duplicate = false
-        for _, current in ipairs(group.mechanics) do
-            if current.id and current.id == item.mechanic.id then duplicate = true break end
-        end
-        if not duplicate then table.insert(group.mechanics, item.mechanic) end
-    end
-
-    table.insert(lines, 2, usesNonTrials and "BUNDLE;2" or "BUNDLE;1")
-    local included = 0
-    for _, trialKey in ipairs(groupOrder) do
-        local group = grouped[trialKey]
-        if #group.mechanics > 0 then
-            if group.kind == "nonTrials" then
-                table.insert(lines, "TRIAL;nontrial;;" .. hexEncode(group.name))
-            else
-                table.insert(lines, "TRIAL;builtin;" .. tostring(group.zoneId) .. ";" .. hexEncode(group.name))
-            end
-            for _, mechanic in ipairs(group.mechanics) do
-                local appended, appendError = appendMechanicExport(lines, mechanic)
-                if not appended then return nil, appendError end
-                included = included + 1
-                if included > 500 then
-                    return nil, "EXPORT_ASSIGNMENT_LIMIT"
+            group = {kind = kind, zoneId = zoneId, name = trialName, mechanics = {}, headings = {}, live = {}, seen = {}}
+            for _, category in ipairs(TP.UI:OrganizerGroups(item.trialKey)) do
+                for _, entry in ipairs(category) do
+                    if entry.custom then
+                        group.headings[entry.custom.id] = category.name
+                        group.live[entry.custom.id] = entry.custom
+                    end
                 end
             end
+            grouped[item.trialKey] = group
+            groupOrder[#groupOrder + 1] = group
+        end
+
+        local id = item.mechanic.id
+        local mechanic = group.live[id]
+        if not mechanic then return nil, "ASSIGNMENT_CHANGED" end
+        if not group.seen[id] then
+            group.seen[id] = true
+            included = included + 1
+            if included > MAX_ASSIGNMENTS then return nil, "EXPORT_ASSIGNMENT_LIMIT" end
+            if group.headings[id] ~= "General" then usesCategories = true end
+            group.mechanics[#group.mechanics + 1] = mechanic
         end
     end
-    if included == 0 then return nil, "EXPORT_EMPTY_SELECTION" end
 
-    local payload = table.concat(lines, "\n")
-    local code = payload .. "\nCHECK;" .. TP.TransferChecksum(payload)
-    if #code > TPA_TRANSFER_MAX_CHARS then
-        return nil, "EXPORT_SIZE_LIMIT"
+    local code, reason = serializeBundle(groupOrder, usesCategories, usesNonTrials)
+    if not code and reason == "EXPORT_SIZE_LIMIT" and usesCategories then
+        -- Do not silently drop categories. The caller may offer this explicitly
+        -- labeled alternative, without changing the saved assignments.
+        local legacy = serializeBundle(groupOrder, false, usesNonTrials)
+        return nil, reason, legacy
     end
-    return code
+    return code, reason
+end
+
+local function serializeMechanics(trialKey, onlyMechanicId)
+    if not TP.GetCustomTrialName(trialKey) then return nil, "EXPORT_GROUP_NOT_FOUND" end
+    local items = {}
+    for _, group in ipairs(TP.UI:OrganizerGroups(trialKey)) do
+        for _, entry in ipairs(group) do
+            if entry.custom and (not onlyMechanicId or entry.custom.id == onlyMechanicId) then
+                table.insert(items, {trialKey = trialKey, mechanic = entry.custom})
+            end
+        end
+    end
+    if #items == 0 then return nil, onlyMechanicId and "ASSIGNMENT_CHANGED" or "EXPORT_EMPTY" end
+    return serializeSelectedMechanics(items)
 end
 
 TP.ExportCustomMechanics = serializeMechanics
 TP.ExportSelectedCustomMechanics = serializeSelectedMechanics
 
-local function parseMechanicEntries(lines, index, stopAtTrial)
+local function parseMechanicEntries(lines, index, stopAtTrial, hasCategories)
     local imported = {}
     while index <= #lines and not (stopAtTrial and (lines[index] or ""):match("^TRIAL;")) do
-        local titleHex, countText = (lines[index] or ""):match("^MECH;([^;]*);(%d+)$")
+        local titleHex, countText, headingHex
+        local heading = "General"
+        if hasCategories then
+            titleHex, countText, headingHex = (lines[index] or ""):match("^MECH;([^;]*);(%d+);([^;]*)$")
+            heading = TP.NormalizeAssignmentHeading(hexDecode(headingHex))
+            if not heading then return nil, index, "TPA_INVALID_MECHANIC" end
+        else
+            titleHex, countText = (lines[index] or ""):match("^MECH;([^;]*);(%d+)$")
+        end
         if not titleHex then
             return nil, index, "TPA_INVALID_MECHANIC"
         end
-        local title = hexDecode(titleHex)
+        local title = validatedText(hexDecode(titleHex), TITLE_MAX_BYTES)
         local count = tonumber(countText)
-        if not title or #title > 64 or TP.TrimText(title, 64) == "" or not count or count < 1 or count > 12 then
+        if not title or not count or count < 1 or count > 12 then
             return nil, index, "TPA_INVALID_MECHANIC"
         end
         index = index + 1
 
-        local mechanic = {title = TP.TrimText(title, 64), positions = {}}
+        local mechanic = {title = title, positions = {}, boss = heading}
         for _ = 1, count do
             local positionHex, role = (lines[index] or ""):match("^POS;([^;]*);(%w+)$")
-            local positionName = hexDecode(positionHex)
+            local positionName = validatedText(hexDecode(positionHex), POSITION_MAX_BYTES)
             local validRole = role == "tank" or role == "healer" or role == "dps" or role == "any"
-            if not positionName or #positionName > 48 or TP.TrimText(positionName, 48) == "" or not validRole then
+            if not positionName or not validRole then
                 return nil, index, "TPA_INVALID_POSITION"
             end
             table.insert(mechanic.positions, {
-                name = TP.TrimText(positionName, 48),
+                name = positionName,
                 role = role,
             })
             index = index + 1
         end
         table.insert(imported, mechanic)
-        if #imported > 500 then
+        if #imported > MAX_ASSIGNMENTS then
             return nil, index, "TPA_ASSIGNMENT_LIMIT"
         end
     end
@@ -296,11 +295,8 @@ local function validateTrialIdentity(sourceKind, sourceZoneText, trialNameHex)
     if sourceKind ~= "builtin" and sourceKind ~= "custom" and sourceKind ~= "nontrial" then
         return nil, "TPA_INVALID_GROUP"
     end
-    local sourceTrialName = hexDecode(trialNameHex)
-    if not sourceTrialName or #sourceTrialName > 64 or TP.TrimText(sourceTrialName, 64) == "" then
-        return nil, "TPA_INVALID_TRIAL_NAME"
-    end
-    sourceTrialName = TP.TrimText(sourceTrialName, 64)
+    local sourceTrialName = validatedText(hexDecode(trialNameHex), TITLE_MAX_BYTES)
+    if not sourceTrialName then return nil, "TPA_INVALID_TRIAL_NAME" end
 
     local sourceZoneId
     if sourceZoneText and sourceZoneText ~= "" then
@@ -350,8 +346,8 @@ local function parseCustomExport(text)
 
     text = TP.NormalizeTransferEnvelope(text)
 
-    text = text:gsub("^(%s*TPA)(BUNDLE;[12])", "%1\n%2")
-    text = text:gsub("^(%s*TPCA4)(BUNDLE;[12])", "%1\n%2")
+    text = text:gsub("^(%s*TPA)(BUNDLE;[123])", "%1\n%2")
+    text = text:gsub("^(%s*TPCA4)(BUNDLE;[123])", "%1\n%2")
     text = text:gsub("TRIAL;", "\nTRIAL;")
     text = text:gsub("MECH;", "\nMECH;")
     text = text:gsub("POS;", "\nPOS;")
@@ -381,7 +377,7 @@ local function parseCustomExport(text)
     end
 
     local bundleVersion = lines[2]
-    if bundleVersion ~= "BUNDLE;1" and bundleVersion ~= "BUNDLE;2" then
+    if bundleVersion ~= "BUNDLE;1" and bundleVersion ~= "BUNDLE;2" and bundleVersion ~= "BUNDLE;3" then
         return nil, "TPA_UNSUPPORTED_VERSION"
     end
     local trials, seenGroups = {}, {}
@@ -394,7 +390,7 @@ local function parseCustomExport(text)
         if identity.kind == "custom" then
             return nil, "TPA_UNSUPPORTED_GROUP"
         end
-        if identity.kind == "nontrial" and bundleVersion ~= "BUNDLE;2" then
+        if identity.kind == "nontrial" and bundleVersion == "BUNDLE;1" then
             return nil, "TPA_UNSUPPORTED_VERSION"
         end
         local groupKey = identity.kind == "nontrial"
@@ -404,18 +400,30 @@ local function parseCustomExport(text)
         end
         seenGroups[groupKey] = true
         index = index + 1
-        local mechanics, nextIndex, mechanicError = parseMechanicEntries(lines, index, true)
+        local mechanics, nextIndex, mechanicError = parseMechanicEntries(lines, index, true, bundleVersion == "BUNDLE;3")
         if not mechanics then return nil, mechanicError end
         identity.mechanics = mechanics
         index = nextIndex
         totalMechanics = totalMechanics + #mechanics
-        if totalMechanics > 500 then return nil, "TPA_ASSIGNMENT_LIMIT" end
+        if totalMechanics > MAX_ASSIGNMENTS then return nil, "TPA_ASSIGNMENT_LIMIT" end
         table.insert(trials, identity)
-        if #trials > 30 then return nil, "TPA_GROUP_LIMIT" end
+        if #trials > MAX_GROUPS then return nil, "TPA_GROUP_LIMIT" end
     end
     if #trials == 0 then return nil, "TPA_EMPTY_BUNDLE" end
 
     return {format = "TPA", trials = trials}
+end
+
+-- Convert a validated categorized code to the previous transfer format without
+-- changing the assignments or their local categories.
+function TP.ExportLegacyAssignmentCode(text)
+    local source, reason = parseCustomExport(text)
+    if not source then return nil, reason end
+    local usesNonTrials = false
+    for _, trial in ipairs(source.trials) do
+        if trial.kind == "nontrial" then usesNonTrials = true end
+    end
+    return serializeBundle(source.trials, false, usesNonTrials)
 end
 
 local function findMatchingImportTrial(source)
@@ -462,15 +470,15 @@ local function importMechanics(text)
         local prepared = {}
         for _, incoming in ipairs(sourceTrial.mechanics or {}) do
             local imported = incoming
-            local baseTitle = TP.TrimText(imported.title or "Imported Assignment", 44)
+            local baseTitle = imported.title
             local uniqueTitle, suffix = baseTitle, 2
             while usedTitles[string.lower(uniqueTitle)] do
-                uniqueTitle = TP.TrimText(baseTitle, 36) .. " (Imported " .. tostring(suffix) .. ")"
+                local suffixText = " (Imported " .. tostring(suffix) .. ")"
+                uniqueTitle = TP.TrimText(baseTitle, TITLE_MAX_BYTES - #suffixText) .. suffixText
                 suffix = suffix + 1
             end
             usedTitles[string.lower(uniqueTitle)] = true
             imported.title = uniqueTitle
-            imported.boss = nil
             imported.id = nil
             table.insert(prepared, imported)
         end
@@ -481,14 +489,23 @@ local function importMechanics(text)
 
     -- Share one ID index across the entire import batch.
     local used_ids = Custom._IndexMechanicIds()
+    local firstId
     for _, trialPlan in ipairs(plan) do
         local target = TP.GetCustomMechanics(trialPlan.trialKey)
+        local resolveHeading = TP.CreateAssignmentHeadingResolver(trialPlan.trialKey, true)
+        local resolved = {}
         for _, mechanic in ipairs(trialPlan.mechanics) do
+            local heading = mechanic.boss or "General"
+            if not resolved[heading] then
+                resolved[heading] = resolveHeading(heading)
+            end
+            mechanic.boss = resolved[heading]
             mechanic.id = Custom._CreateMechanicId(used_ids)
+            firstId = firstId or mechanic.id
             table.insert(target, mechanic)
         end
     end
-    return true, totalImported, firstTrialKey, firstTrialName, #plan
+    return true, totalImported, firstTrialKey, firstTrialName, #plan, firstId
 end
 
 TP.ImportCustomMechanics = importMechanics

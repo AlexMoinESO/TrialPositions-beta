@@ -33,8 +33,6 @@ local CHILD_WINDOW_EDITOR_LIST_HEIGHT = CHILD_WINDOW_CONTENT_BOTTOM - CHILD_WIND
 local CHILD_WINDOW_TRANSFER_EDIT_TOP = 126
 local CHILD_WINDOW_TRANSFER_EDIT_HEIGHT = CHILD_WINDOW_CONTENT_BOTTOM - CHILD_WINDOW_TRANSFER_EDIT_TOP
 
-local customThemedFont = TP.GetThemedFont
-
 local customPlainFont = TP.GetPlainThemedFont
 
 local function formatTransferNumber(value)
@@ -139,9 +137,18 @@ local function setCustomButtonEnabled(button, enabled, palette)
             edgeColor = palette.clearText or palette.rowEdge
             textColor = palette.clearText or palette.text
         end
+        if button.tpQuiet then
+            if isEnabled and button.tpTone == "muted" then textColor = palette.section end
+            if isEnabled and button.tpTone == "active" then textColor = palette.activeText end
+        end
         if button.bg then
-            button.bg:SetCenterColor(unpack(palette.row))
-            button.bg:SetEdgeColor(unpack(edgeColor))
+            if button.tpQuiet then
+                button.bg:SetCenterColor(0, 0, 0, 0)
+                button.bg:SetEdgeColor(0, 0, 0, 0)
+            else
+                button.bg:SetCenterColor(unpack(palette.row))
+                button.bg:SetEdgeColor(unpack(edgeColor))
+            end
         end
         if button.label then
             button.label:SetColor(unpack(textColor))
@@ -166,10 +173,14 @@ local function onDialogMouseExit(control)
 end
 
 local function onDialogMouseUp(control, mouseButton, upInside)
-    local callback = control.tpDialogAction
-    if mouseButton == MOUSE_BUTTON_INDEX_LEFT and upInside and not control.tpDisabled and callback then
-        callback()
+    if not upInside or control.tpDisabled then return end
+    local callback
+    if mouseButton == MOUSE_BUTTON_INDEX_LEFT then
+        callback = control.tpDialogAction
+    elseif mouseButton == MOUSE_BUTTON_INDEX_RIGHT then
+        callback = control.tpDialogContextAction
     end
+    if callback then callback() end
 end
 
 local function createButton(parent, text, x, y, width, height, callback, poolUI, poolKey)
@@ -181,6 +192,8 @@ local function createButton(parent, text, x, y, width, height, callback, poolUI,
     button.tpDisabled = false
 
     button.tpTone = nil
+    button.tpQuiet = nil
+    button.tpDialogContextAction = nil
 
     if TP.UI and TP.UI.SetButtonEnabled then
         TP.UI:SetButtonEnabled(button, true)
@@ -209,6 +222,7 @@ local function createButton(parent, text, x, y, width, height, callback, poolUI,
     label:SetAnchorFill(button)
     label:SetFont(customPlainFont("ZoFontGame"))
     label:SetText(text)
+    label:SetAlpha(1)
     label:SetHorizontalAlignment(TEXT_ALIGN_CENTER)
     label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
     label:SetColor(unpack(palette and palette.text or {0.9, 0.92, 0.96, 1}))
@@ -383,206 +397,37 @@ local function getSuggestedAssignmentTrialKey()
 end
 
 local function hideAssignmentTrialMenu(editor)
-    editor.trialMenuOpen = false
-    if editor.trialMenu then editor.trialMenu:SetHidden(true) end
-end
-
-local function updateAssignmentTrialMenuRow(row)
-    if not row or not row.button then return end
-    local palette = row.palette
-    local bgColor, edgeColor, textColor
-    if row.isHovered then
-        bgColor, edgeColor, textColor = palette.hoverRow, palette.hoverEdge, palette.hoverText
-    elseif row.isSelected then
-        bgColor, edgeColor, textColor = palette.activeRow, palette.activeEdge, palette.activeText
-    else
-        bgColor, edgeColor, textColor = palette.row, palette.rowEdge, palette.text
+    local ui = TP.UI
+    if ui.themedMenuAnchor == editor.trialButton and ui.themedMenuParent == editor then
+        ui:HideThemedMenu()
     end
-    row.bg:SetCenterColor(unpack(bgColor))
-    row.bg:SetEdgeColor(unpack(edgeColor))
-    row.label:SetColor(unpack(textColor))
-    row.marker:SetColor(unpack(palette.activeMark))
-    row.marker:SetHidden(not row.isSelected)
 end
 
-local function ensureAssignmentTrialMenu(editor)
-    if editor.trialMenu then return editor.trialMenu end
-
-    local dropdown = WINDOW_MANAGER:CreateTopLevelWindow("TrialPositionsAssignmentTrialDropdown")
-    dropdown:SetDimensions(444, 10)
-    dropdown:SetHidden(true)
-    dropdown:SetMovable(false)
-    dropdown:SetMouseEnabled(true)
-    dropdown:SetClampedToScreen(true)
-
-    TP.UI:ConfigurePopupWindow(dropdown, 100)
-
-    local bg = WINDOW_MANAGER:CreateControl(nil, dropdown, CT_BACKDROP)
-    bg:SetAnchorFill(dropdown)
-    bg:SetDrawLevel(0)
-    bg:SetEdgeTexture(nil, 1, 1, 1)
-
-    dropdown.bg = bg
-    dropdown.rows = {}
-    editor.trialMenu = dropdown
-    if TP.UI.RegisterScalableMenu then TP.UI:RegisterScalableMenu(dropdown) end
-
-    local fragment = ZO_HUDFadeSceneFragment:New(dropdown, nil, 0)
-    fragment:SetConditional(function()
-        return editor.trialMenuOpen == true and not editor:IsControlHidden()
-    end)
-    HUD_SCENE:AddFragment(fragment)
-    HUD_UI_SCENE:AddFragment(fragment)
-    editor.trialMenuFragment = fragment
-    dropdown:SetHandler("OnHide", function()
-        editor.trialMenuOpen = false
-    end)
-
-    return dropdown
-end
-
-local function ensureAssignmentTrialMenuRow(editor, index)
-    local dropdown = ensureAssignmentTrialMenu(editor)
-    local row = dropdown.rows[index]
-    if row then return row end
-
-    row = {}
-    row.button = WINDOW_MANAGER:CreateControl(nil, dropdown, CT_BUTTON)
-    row.button:SetDimensions(432, 25)
-    row.button:SetMouseEnabled(true)
-    if row.button.SetClickSound then row.button:SetClickSound("Click") end
-    row.button:SetDrawLevel(2)
-
-    row.bg = WINDOW_MANAGER:CreateControl(nil, row.button, CT_BACKDROP)
-    row.bg:SetAnchorFill(row.button)
-    row.bg:SetDrawLevel(0)
-    row.bg:SetEdgeTexture(nil, 1, 1, 1)
-
-    row.marker = WINDOW_MANAGER:CreateControl(nil, row.button, CT_LABEL)
-    row.marker:SetDimensions(14, 25)
-    row.marker:SetAnchor(LEFT, row.button, LEFT, 5, 0)
-    row.marker:SetFont(customThemedFont("BOLD_FONT", 11))
-    row.marker:SetText("◆")
-    row.marker:SetHorizontalAlignment(TEXT_ALIGN_CENTER)
-    row.marker:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    row.marker:SetDrawLevel(3)
-
-    row.label = WINDOW_MANAGER:CreateControl(nil, row.button, CT_LABEL)
-    row.label:SetAnchor(LEFT, row.marker, RIGHT, 3, 0)
-    row.label:SetAnchor(RIGHT, row.button, RIGHT, -6, 0)
-    row.label:SetFont(customThemedFont("BOLD_FONT", 13))
-    row.label:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
-    row.label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    row.label:SetDrawLevel(3)
-
-    row.button:SetHandler("OnMouseEnter", function()
-        row.isHovered = true
-        updateAssignmentTrialMenuRow(row)
-    end)
-    row.button:SetHandler("OnMouseExit", function()
-        row.isHovered = false
-        updateAssignmentTrialMenuRow(row)
-    end)
-    row.button:SetHandler("OnMouseUp", function(_, mouseButton, upInside)
-        if not upInside or mouseButton ~= MOUSE_BUTTON_INDEX_LEFT then return end
-        if type(row.trialKey) ~= "string" then return end
-        editor.trialKey = row.trialKey
-        if editor.trialButton and editor.trialButton.label then
-            editor.trialButton.label:SetText(row.name .. "  v")
-        end
-        hideAssignmentTrialMenu(editor)
-    end)
-
-    dropdown.rows[index] = row
-    return row
-end
-
+-- Keep trial selection on the same styled, anchored popup as category and role selection.
 local function showAssignmentTrialMenu(anchor, editor)
     local ui = TP.UI
-    if not anchor or not editor or not ui then return end
-
-    if ui.HideThemedMenu then ui:HideThemedMenu() end
-    if ui.HidePlayerAssignmentDropdown then ui:HidePlayerAssignmentDropdown() end
-    if ui.HideTrialDropdown then ui:HideTrialDropdown() end
-    local dropdown = ensureAssignmentTrialMenu(editor)
-    if editor.trialMenuOpen and not dropdown:IsHidden() then
-        hideAssignmentTrialMenu(editor)
-        return
+    local entries = {}
+    for _, group in ipairs(getAssignmentTrialOptions()) do
+        local key, name = group.key, group.name
+        entries[#entries + 1] = {
+            label = name,
+            selected = editor.trialKey == key,
+            callback = function()
+                if editor.trialKey ~= key then
+                    editor.trialKey = key
+                    editor.category, editor.categoryExplicit = "General", false
+                    editor.categoryButton.label:SetText("General  v")
+                end
+                editor.trialButton.label:SetText(name .. "  v")
+            end,
+        }
     end
-
-    local groups = getAssignmentTrialOptions()
-    if #groups == 0 then return end
-
-    local palette = ui:GetPalette()
-    local rootLeft = (GuiRoot.GetLeft and GuiRoot:GetLeft()) or 0
-    local rootTop = (GuiRoot.GetTop and GuiRoot:GetTop()) or 0
-    local rootWidth = (GuiRoot.GetWidth and GuiRoot:GetWidth()) or 1920
-    local rootHeight = (GuiRoot.GetHeight and GuiRoot:GetHeight()) or 1080
-    local screenMargin = 4
-    local requestedWidth = anchor.GetWidth and anchor:GetWidth() or 444
-    local width = math.min(requestedWidth, math.max(80, rootWidth - screenMargin * 2))
-    local padding, rowHeight, rowGap = 6, 25, 1
-    local rowStep = rowHeight + rowGap
-    local popupHeight = (#groups * rowStep) - rowGap + (padding * 2)
-    if ui.SetBackdropPalette then
-        ui:SetWindowSurfaceOpacity(dropdown.bg, palette.background, palette.backgroundEdge)
-    else
-        dropdown.bg:SetCenterColor(unpack(palette.background))
-        dropdown.bg:SetEdgeColor(unpack(palette.backgroundEdge))
-    end
-    dropdown:SetDimensions(width, popupHeight)
-
-    for index, group in ipairs(groups) do
-        local row = ensureAssignmentTrialMenuRow(editor, index)
-        row.palette = palette
-        row.trialKey = group.key
-        row.zoneId = group.zoneId
-        row.name = group.name
-        row.isHovered = false
-        row.isSelected = editor.trialKey == group.key
-        row.button:ClearAnchors()
-        row.button:SetAnchor(TOPLEFT, dropdown, TOPLEFT, padding, padding + ((index - 1) * rowStep))
-        row.button:SetDimensions(width - (padding * 2), rowHeight)
-        row.label:SetText(group.name)
-        row.button:SetHidden(false)
-        updateAssignmentTrialMenuRow(row)
-    end
-
-    for index = #groups + 1, #dropdown.rows do
-        dropdown.rows[index].button:SetHidden(true)
-    end
-
-    dropdown:ClearAnchors()
-    local anchorLeft = anchor.GetLeft and anchor:GetLeft() or rootLeft + screenMargin
-    local anchorRight = anchor.GetRight and anchor:GetRight() or (anchorLeft + width)
-    local anchorTop = anchor.GetTop and anchor:GetTop() or rootTop + 100
-    local anchorBottom = anchor.GetBottom and anchor:GetBottom() or (anchorTop + 24)
-    local x = anchorLeft
-    if x + width > rootLeft + rootWidth - screenMargin then
-        x = rootLeft + rootWidth - width - screenMargin
-    end
-    x = math.max(rootLeft + screenMargin, math.min(x, rootLeft + rootWidth - width - screenMargin))
-    local y = anchorBottom + 3
-    if y + popupHeight > rootTop + rootHeight - screenMargin then
-        y = anchorTop - popupHeight - 3
-    end
-    y = math.max(rootTop + screenMargin, math.min(y, rootTop + rootHeight - popupHeight - screenMargin))
-    dropdown:SetAnchor(TOPLEFT, GuiRoot, TOPLEFT, x - rootLeft, y - rootTop)
-
-    if ui.GetWindowRootAlpha then
-        dropdown:SetAlpha(ui:GetWindowRootAlpha())
-    else
-        local opacity = ui.GetWindowOpacityValue and ui:GetWindowOpacityValue() or 95
-        dropdown:SetAlpha(opacity / 100)
-    end
-    if not ui:CanShowTransientPopup(editor) then return end
-    editor.trialMenuOpen = true
-    dropdown:SetHidden(false)
-    if dropdown.BringToTop then dropdown:BringToTop() end
+    ui:ShowThemedMenu(anchor, entries,
+        {parentWindow = editor, width = anchor:GetWidth(), placement = "dropdown"})
 end
 
 -- Match position names first for each row, then fall back to its original index.
-local function openMechanicEditor(trialKey, mechanic)
+local function openMechanicEditor(trialKey, mechanic, initialCategory, returnWindow)
     local UI = TP.UI
     if not UI then return end
     local editor = TP.CustomMechanicEditor
@@ -631,7 +476,7 @@ local function openMechanicEditor(trialKey, mechanic)
     if not initialTrialKey or not TP.GetCustomTrialName(initialTrialKey)
         or not splitTrialKey(initialTrialKey) then
         hideChildWindow(editor)
-        TP.NotifyWarning(nil, "Select a supported group before adding a custom assignment.")
+        TP.NotifyWarning(nil, "Select a supported trial before adding a custom assignment.")
         return
     end
 
@@ -639,21 +484,41 @@ local function openMechanicEditor(trialKey, mechanic)
     editor.sourceTrialKey = trialKey
     editor.mechanicId = mechanic and mechanic.id or nil
     editor.positionValues = values.positions or {}
+    editor.category = mechanic and TP.GetAssignmentCategory(initialTrialKey, "c:" .. mechanic.id)
+        or TP.ResolveAssignmentHeading(initialTrialKey, initialCategory, false)
+    editor.categoryExplicit = mechanic ~= nil or initialCategory ~= nil
 
-    local selectedTrialLabel = TP.GetCustomTrialName(initialTrialKey) or "Select Group"
+    local selectedTrialLabel = TP.GetCustomTrialName(initialTrialKey) or "Select Trial"
 
-    table.insert(editor.controls, createLabel(editor, "GROUP", 18, 48, 120, 22,
+    table.insert(editor.controls, createLabel(editor, "TRIAL", 18, 48, 280, 22,
         "ZoFontGameSmall", palette.section, nil, UI, "editorTrialLabel"))
-    editor.trialButton = createButton(editor, selectedTrialLabel .. "  v", 18, 70, CHILD_WINDOW_CONTENT_WIDTH, 28, function()
+    editor.trialButton = createButton(editor, selectedTrialLabel .. "  v", 18, 70, 294, 28, function()
         if editor.mechanicId then
-            TP.NotifyWarning(nil, "The group cannot be changed while editing an existing custom assignment.")
+            TP.NotifyWarning(nil, "The trial cannot be changed while editing an existing custom assignment.")
             return
         end
         showAssignmentTrialMenu(editor.trialButton, editor)
     end, UI, "editorTrialButton")
     table.insert(editor.controls, editor.trialButton)
+    setCustomButtonEnabled(editor.trialButton, not editor.mechanicId, palette)
+    table.insert(editor.controls, createLabel(editor, "CATEGORY", 328, 48, 294, 22,
+        "ZoFontGameSmall", palette.section, nil, UI, "editorCategoryLabel"))
+    editor.categoryButton = createButton(editor, editor.category .. "  v", 328, 70, 294, 28, function()
+        hideAssignmentTrialMenu(editor)
+        UI:ShowAssignmentHeadingMenu(editor.categoryButton, editor, editor.trialKey, editor.category,
+            function(name)
+                editor.category, editor.categoryExplicit = name, true
+                editor.categoryButton.label:SetText(name .. "  v")
+            end)
+    end, UI, "editorCategoryButton")
+    table.insert(editor.controls, editor.categoryButton)
+    for _, button in ipairs({editor.trialButton, editor.categoryButton}) do
+        if button.label.SetWrapMode and TEXT_WRAP_MODE_ELLIPSIS then
+            button.label:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS)
+        end
+    end
 
-    table.insert(editor.controls, createLabel(editor, "ASSIGNMENT NAME", 18, 108, 260, 22,
+    table.insert(editor.controls, createLabel(editor, "NAME", 18, 108, 260, 22,
         "ZoFontGameSmall", palette.section, nil, UI, "editorAssignmentNameLabel"))
     editor.titleEdit = createEditBox(editor, values.title, 18, 130, 440, 28, 64,
         UI, "editorTitleBackdrop", "editorTitleEditBox")
@@ -699,48 +564,60 @@ local function openMechanicEditor(trialKey, mechanic)
         return copied
     end
 
-    local function showTemplateMenu(anchor)
+    local function showTemplateMenu(anchor, start)
+        hideAssignmentTrialMenu(editor)
         local zoneId = TP.GetCustomTrialZoneId(editor.trialKey)
-        local trial = zoneId and TP.GetTrialData(zoneId)
-        local entries = {}
-        local function addTemplateEntry(label, source, includeRoleSlots)
+        local templates = {}
+        for _, group in ipairs(UI:OrganizerGroups(editor.trialKey)) do
+            for _, item in ipairs(group) do
+                local source = item.custom or TP.GetMechanicDefinition(zoneId, item.builtin)
+                if source and type(source.positions) == "table" then
+                    templates[#templates + 1] = {
+                        source = source,
+                        category = group.name,
+                        builtin = item.builtin,
+                        title = item.title,
+                    }
+                end
+            end
+        end
+        if #templates == 0 then
+            TP.NotifyInfo("There are no saved templates for this trial yet.")
+            return
+        end
+        start = start or 1
+        local entries = {{header = true, label = "Copy positions from"}}
+        local function page(label, index)
+            entries[#entries + 1] = {label = label, callback = function()
+                showTemplateMenu(anchor, index)
+            end}
+        end
+        if start > 1 then page("Previous", start - 8) end
+        for index = start, math.min(start + 7, #templates) do
+            local template = templates[index]
             entries[#entries + 1] = {
-                label = label,
+                label = template.category .. " / " .. template.title
+                    .. (template.builtin and " (Default)" or ""),
                 callback = function()
-                    local roleSlots = includeRoleSlots
-                        and source.assignment and source.assignment.roleSlots or nil
+                    local source = template.source
+                    local roleSlots = template.builtin and source.assignment and source.assignment.roleSlots or nil
                     local copied = getTemplatePositions(source.positions, roleSlots)
                     if #copied == 0 then TP.NotifyWarning(nil, "This template has no positions to copy.") return end
                     if #copied > 12 then
                         TP.NotifyWarning(nil, "This template has more than 12 positions and cannot be copied. Use a smaller template.")
                         return
                     end
+                    if not editor.categoryExplicit then
+                        editor.category = template.category
+                        editor.categoryButton.label:SetText(template.category .. "  v")
+                    end
                     editor.positionValues = copied
                     if editor.rebuildRows then editor.rebuildRows(true) end
                 end,
             }
         end
-
-        if trial then
-            for _, mechanicKey in ipairs(TP.GetMechanicOrder(zoneId) or {}) do
-                local definition = TP.GetMechanicDefinition(zoneId, mechanicKey)
-                if definition and type(definition.positions) == "table" then
-                    addTemplateEntry("Built-in: " .. tostring(mechanicKey), definition, true)
-                end
-            end
-        end
-
-        for _, mechanic in ipairs(TP.GetCustomMechanics(editor.trialKey)) do
-            if mechanic and type(mechanic.positions) == "table" then
-                addTemplateEntry("Custom: " .. tostring(mechanic.title or "Untitled"), mechanic)
-            end
-        end
-
-        if #entries == 0 then
-            TP.NotifyInfo("There are no saved templates for this group yet.")
-            return
-        end
-        UI:ShowThemedMenu(anchor, entries, {width = 260, parentWindow = editor})
+        if start + 8 <= #templates then page("Next", start + 8) end
+        UI:ShowThemedMenu(anchor, entries, {width = 380, parentWindow = editor, placement = "dropdown"})
     end
 
     local templateButton
@@ -784,6 +661,7 @@ local function openMechanicEditor(trialKey, mechanic)
             rowPosition.role = role
             local roleButton
             roleButton = createButton(editor.scrollChild, ROLE_LABELS[role] .. "  v", 386, y, 98, 26, function()
+                hideAssignmentTrialMenu(editor)
                 local roleEntries = {}
                 for _, roleName in ipairs(ROLE_ORDER) do
                     local selectedRole = roleName
@@ -797,7 +675,7 @@ local function openMechanicEditor(trialKey, mechanic)
                         end,
                     })
                 end
-                UI:ShowThemedMenu(roleButton, roleEntries, {width = 150, parentWindow = editor})
+                UI:ShowThemedMenu(roleButton, roleEntries, {width = 150, parentWindow = editor, placement = "dropdown"})
             end, UI, "editorPositionRoleButton")
             local upButton = createButton(editor.scrollChild, "↑", 492, y, 32, 26, function()
                 if positionIndex <= 1 then return end
@@ -859,14 +737,22 @@ local function openMechanicEditor(trialKey, mechanic)
     editor.saveButton = createButton(editor, "Save", 450, CHILD_WINDOW_FOOTER_Y, 82, CHILD_WINDOW_FOOTER_HEIGHT, function()
         local title = TP.TrimText(editor.titleEdit:GetText(), 64)
         if title == "" then TP.NotifyWarning(nil, "Enter a name for this custom assignment first.") return end
+        if not TP.UTF8CharacterCount(title) then
+            TP.NotifyWarning(nil, "Enter a valid text name for this custom assignment.")
+            return
+        end
         if not TP.GetCustomTrialName(editor.trialKey) then
-            TP.NotifyWarning(nil, "Select a supported group for this custom assignment.")
+            TP.NotifyWarning(nil, "Select a supported trial for this custom assignment.")
             return
         end
         local positions = {}
         for _, row in ipairs(editor.rows) do
             local name = TP.TrimText(row.edit:GetText(), 48)
             if name == "" then TP.NotifyWarning(nil, "Enter a name for every position before saving.") return end
+            if not TP.UTF8CharacterCount(name) then
+                TP.NotifyWarning(nil, "Enter valid text for every position before saving.")
+                return
+            end
             local originalIndex = #positions + 1
             local source = editor.positionValues[originalIndex]
             local role = normalizeRequiredRole(source and source.role)
@@ -885,11 +771,17 @@ local function openMechanicEditor(trialKey, mechanic)
             table.insert(mechanics, saved)
         end
         saved.title = title
-        saved.boss = nil
+        TP.lastMechanicShown = nil
+        UI.assignmentsManuallyCollapsed = false
         if editor.mechanicId then
             remapSavedCustomAssignmentsForPositionOrder(editor.sourceTrialKey or targetTrialKey, saved, positions)
         end
         saved.positions = positions
+        local currentCategory = TP.GetAssignmentCategory(targetTrialKey, "c:" .. saved.id)
+        if currentCategory ~= editor.category then
+            UI:OrganizeAssignment(targetTrialKey, "c:" .. saved.id, "assign", editor.category)
+        end
+        TP.SetCustomAssignmentCategory(targetTrialKey, saved.id, editor.category, false)
         hideAssignmentTrialMenu(editor)
         hideChildWindow(editor)
         if targetTrialKey == NON_TRIALS_KEY then
@@ -910,13 +802,25 @@ local function openMechanicEditor(trialKey, mechanic)
             UI.myAssignmentsTrialKey = targetTrialKey
             TP.SV.myAssignmentsTrialKey = targetTrialKey
         end
+        local prefs = TP.SV.assignmentLists and TP.SV.assignmentLists[targetTrialKey]
+        local hidden = prefs and prefs.hidden and prefs.hidden["c:" .. saved.id]
+        if hidden then
+            UI.customLastMechanicId = nil
+            UI.nonTrialsLastMechanicId = nil
+            UI.assignmentsManuallyCollapsed = true
+            TP.NotifyWarning(nil, "Saved. Use Manage > Organize > Show to make this assignment visible.")
+        end
         UI:PopulateMechanicList()
+        if not hidden then
+            UI:RevealAssignment(targetTrialKey, {custom = saved})
+        end
         local organizer = TP.CustomAssignmentManagerWindow
         if organizer and organizer.refresh then organizer.refresh() end
     end, UI, "editorSaveButton")
     editor.cancelButton = createButton(editor, "Cancel", 544, CHILD_WINDOW_FOOTER_Y, 78, CHILD_WINDOW_FOOTER_HEIGHT, function()
         hideAssignmentTrialMenu(editor)
         hideChildWindow(editor)
+        if returnWindow then showChildWindow(returnWindow) end
     end, UI, "editorCancelButton")
     table.insert(editor.controls, editor.addButton)
     table.insert(editor.controls, editor.saveButton)
@@ -932,7 +836,7 @@ local function openMechanicEditor(trialKey, mechanic)
     end
 end
 
-local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, returnWindow)
+local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, returnWindow, limitedToLegacy)
     local transfer = TP.CustomTransferWindow
     if toggleSameMode and transfer and not transfer:IsHidden() and transfer.mode == mode then
         hideChildWindow(transfer)
@@ -957,7 +861,12 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
     local palette = TP.UI:GetPalette()
     local instruction = mode == "export"
         and "The code is selected. Press Ctrl+C to copy it, then close this window."
-        or "Imports are all-or-nothing."
+        or "Imports are all-or-nothing. Older codes use General."
+    if mode == "export" and limitedToLegacy then
+        instruction = "Too large with categories. Legacy code only. Export smaller batches to keep categories."
+    elseif mode == "export" and (exportText or ""):find("BUNDLE;3", 1, true) then
+        instruction = "Includes categories. Use Legacy code for older versions. Ctrl+C to copy."
+    end
     local instructionLabel = createLabel(transfer, instruction, CHILD_WINDOW_MARGIN, 46, CHILD_WINDOW_CONTENT_WIDTH, 20,
         "ZoFontGameSmall", palette.text, nil, TP.UI, "transferInstructionLabel")
     table.insert(transfer.controls, instructionLabel)
@@ -975,7 +884,7 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
     local estimateInfo = createLabel(transfer,
         "Approx. " .. tostring(limits.estimatedAssignmentsMin) .. "–"
             .. tostring(limits.estimatedAssignmentsMax)
-            .. " typical Custom Assignments; capacity varies with positions and name lengths.",
+            .. " typical custom assignments; capacity varies with positions and category names.",
         CHILD_WINDOW_MARGIN, 84, CHILD_WINDOW_CONTENT_WIDTH, 17,
         "ZoFontGameSmall", palette.section, nil, TP.UI, "transferEstimateInfoLabel")
     table.insert(transfer.controls, estimateInfo)
@@ -1038,7 +947,28 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
     table.insert(transfer.controls, edit)
 
     if mode == "export" then
-
+        local categorized = (exportText or ""):find("BUNDLE;3", 1, true) ~= nil
+        if categorized then
+            local legacy, alternate = false, nil
+            local toggle
+            toggle = createButton(transfer, "Legacy code", 18, CHILD_WINDOW_FOOTER_Y, 156,
+                CHILD_WINDOW_FOOTER_HEIGHT, function()
+                    if not alternate then
+                        local reason
+                        alternate, reason = TP.ExportLegacyAssignmentCode(exportText)
+                        if not alternate then TP.NotifyTransferIssue(reason); return end
+                    end
+                    legacy = not legacy
+                    edit:SetText(legacy and alternate or exportText)
+                    instructionLabel:SetText(legacy and "Legacy code imports into General. Ctrl+C to copy."
+                        or "Includes categories. Use Legacy code for older versions. Ctrl+C to copy.")
+                    toggle.label:SetText(legacy and "With categories" or "Legacy code")
+                    updateTransferSizeLabel()
+                    if edit.TakeFocus then edit:TakeFocus() end
+                    if edit.SelectAll then edit:SelectAll() end
+                end, TP.UI, "transferLegacyToggle")
+            table.insert(transfer.controls, toggle)
+        end
         local selectAllButton = createButton(transfer, "Select all", 430, CHILD_WINDOW_FOOTER_Y, 104, CHILD_WINDOW_FOOTER_HEIGHT, function()
             if edit.TakeFocus then edit:TakeFocus() end
             if edit.SelectAll then edit:SelectAll() end
@@ -1055,6 +985,8 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
         local function focusImportedTrial(destinationTrialKey)
             local UI = TP.UI
             if not UI then return end
+            TP.lastMechanicShown, TP.lastCustomMechanicShown = nil, nil
+            UI.assignmentsManuallyCollapsed = true
             local kind, value = splitTrialKey(destinationTrialKey)
             if kind == "nonTrials" then
                 UI.activeTab = "builtIn"
@@ -1074,7 +1006,7 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
         end
 
         importMatchingButton = createButton(transfer, "Import", 442, CHILD_WINDOW_FOOTER_Y, 92, CHILD_WINDOW_FOOTER_HEIGHT, function()
-            local ok, result, destinationTrialKey, destinationTrialName, trialCount = TP.ImportCustomMechanics(edit:GetText())
+            local ok, result, destinationTrialKey, destinationTrialName, trialCount, firstId = TP.ImportCustomMechanics(edit:GetText())
             if not ok then
                 TP.NotifyTransferIssue(result)
                 return
@@ -1082,6 +1014,7 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
             focusImportedTrial(destinationTrialKey)
             hideChildWindow(transfer)
             TP.UI:PopulateMechanicList()
+            if firstId then TP.UI:RevealAssignment(destinationTrialKey, {custom = {id = firstId}}) end
             if (tonumber(trialCount) or 1) > 1 then
                 TP.NotifySuccess(formatCount(result, "custom assignment", "custom assignments")
                     .. " imported into " .. formatCount(trialCount, "group", "groups") .. ".")
@@ -1104,6 +1037,7 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
 end
 
 TP.Custom.Dialogs = {
+    createEditBox = createEditBox,
     formatCount = formatCount,
     formatTransferNumber = formatTransferNumber,
     createLabel = createLabel,

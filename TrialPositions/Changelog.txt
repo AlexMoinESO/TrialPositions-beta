@@ -1,8 +1,73 @@
-[2.5.1] — Private Beta — 2026-12-31
+[2.6.0] — Private Beta — 2027-01-01
 -----------------------------------
+
+ADDED
+
+- Added Opulent Ordeal (Night Market) and Sanctum Ophidia
+  to all trial selectors, custom assignment workflows and zone detection.
+  These trials are ready for custom assignments without imposed templates.
+- Completed encounter categories across all supported trials, including
+  Saint Llothis, Saint Felms, optional standalone mini-bosses and the
+  Opulent Ordeal running phase and three bosses.
+- Grouped built-in and custom assignments by encounter. General appears first
+  and collects entries without a clear encounter.
+- Use Manage > Organize to add headings, reorder sections and assignments,
+  move assignments between bosses with the same up/down arrows and show or
+  hide individual entries.
+  Hiding a heading keeps its assignments visible.
+- Delete user-created headings from their context menu. Existing assignments
+  keep their player data and visibility, move to General in their current
+  order, and Bin entries restore to General instead of recreating the heading.
+- Organize opens on the selected trial. Choose All trials & Non-Trials
+  to manage custom assignments across groups. Only custom rows can be
+  moved to the Bin. Right-click custom assignments to edit or export them.
+- Create or edit custom assignments with a trial and category selector.
+  Copy Template lists the categories
+  and uses the template category for new assignments unless a
+  category was explicitly chosen.
+- Non-Trials supports the same category, order and visibility preferences.
+- Export picker displays categories. Categorized TPA BUNDLE;3 codes retain
+  headings on import, including custom headings. Legacy code exports without
+  categories for older add-on versions.
+- The Bin displays the original category and preserves category, visibility,
+  list position and saved player assignments on restore.
 
 CHANGED
 
+- Refined Organize with separate trial and category surfaces, fixed
+  visibility and order columns, quieter row actions, compact spacing
+  and a labeled heading input. Hidden headings, assignments and previews
+  are dimmed without disabling their Show action or organizer controls.
+  Replaced More with right-click actions. Custom previews and bulk Bin
+  actions remain.
+- Match the Bin to Organize with compact one-line rows, trial headers,
+  a separate category column, quiet controls and expandable position previews.
+- Unified the editor and organizer trial selectors with the themed menu.
+  Dropdowns attach to their triggering fields, open above when space is
+  limited below, and follow the owning window. Context menus, player
+  selection and the chat tooltip also use relative anchors.
+- Escape closes an open dialog menu before closing the dialog itself.
+
+- Standardized all 38 built-in assignment names and separated their permanent
+  internal IDs from display names. Arcane Knot uses Order (HM) and Order
+  (Tight Grip); Xoryn uses Positions (HM).
+- Improved clarity of Domes & Interrupts (HM), Reefs + Backup, Runners,
+  Stacks (HM), Portal and 2 Groups, and standardized spacing.
+- Migrated existing built-in saved slots and layout references to the new IDs
+  on load, retaining the existing historical role-slot migrations.
+- Preserved existing category layouts through canonical boss-name aliases,
+  including the corrected Refabrication Committee heading. New default
+  encounters join the saved list without reordering existing headings.
+- Clarified empty lists for trials with no assignments and lists whose
+  assignments are all hidden; both point to the appropriate Manage action.
+- Previously retained legacy custom trials can migrate once supported.
+- Removed the redundant Assignments heading from the main panel and placed
+  clear all alongside the first visible category.
+- Cloudrest Portals defaults to General, Kyne's Aegis Positions to Captain Vrol,
+  and Sanity's Edge Portals to Exarchanic Yaseyla. Shortened the combined
+  Hel Ra heading to Rok'dun & Kai with preference migration.
+- Renamed Lucent Citadel Xoryn(HM) to Positions(HM) in the interface while
+  retaining the stable assignment key for saved data.
 - Grouped Lua modules by responsibility under data/core, data/services,
   data/ui, data/custom and data/themes.
 - Separated existing shared assignment operations (row normalization,
@@ -13,12 +78,25 @@ CHANGED
 - Renamed the main UI, custom manager, theme palette and settings modules
   to describe their responsibilities more explicitly.
 
+FIXED
+
+- Keep full assignment titles through transfer, shortening only when a
+  duplicate-title suffix needs room. Validate UTF-8 consistently across
+  assignment titles, positions and categories.
+- Resolve imported categories once per trial, including new custom headings.
+- Offer an explicitly labeled Legacy code when a categorized selection
+  exceeds the transfer limit but the same assignments fit without categories.
+- Validate the current export selection and reuse one serializer for all TPA
+  formats without changing the existing version identifiers.
+
 COMPATIBILITY
 
-- Structural refactor only; no intentional assignment behavior changes.
+- Trial list preferences are stored separately from player assignments.
 - Existing public Lua functions, SavedVariables, layout migrations,
-  textures, keybindings and TPA / TPCA4 / TPD formats are preserved.
-- Manifest API target remains 101051; AddOnVersion is 23054.
+  textures and keybindings are preserved. Existing TPA / TPCA4 and TPD codes
+  remain readable. Category-aware assignment exports require this Beta or a
+  compatible later version.
+- Manifest API target remains 101051; AddOnVersion is 23067.
 - Rebuilt with ESOADDONS_AI_Dev_Kit 1.0; the previous stable AI disclosure
   is preserved byte-for-byte as required for pre-release builds.
 - Private Beta: in-game regression testing is still required.

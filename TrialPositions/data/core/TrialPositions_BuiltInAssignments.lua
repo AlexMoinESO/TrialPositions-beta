@@ -23,25 +23,84 @@ local function get_chat_metadata(sections, slotIndex, displayPosition)
     return nil, displayPosition
 end
 
+-- Re-key persisted assignments before any layout migration or UI rendering.
+-- Legacy names are migration data only; all runtime lookups use stable IDs.
+function TP.MigrateBuiltInAssignments(savedVariables)
+    local assignments = savedVariables.savedAssignments
+    local layouts = savedVariables.assignmentLists
+    for _, trial in ipairs(TP.TRIALS) do
+        local rows = assignments[trial.zoneId]
+        local prefs = type(layouts) == "table" and layouts["zone:" .. tostring(trial.zoneId)]
+        local rowAliases = {}
+        for _, mechanic in ipairs(trial.mechanics) do
+            for _, oldKey in ipairs(mechanic.legacyKeys) do
+                if type(rows) == "table" then
+                    if type(rows[mechanic.key]) ~= "table" and type(rows[oldKey]) == "table" then
+                        rows[mechanic.key] = rows[oldKey]
+                    end
+                    rows[oldKey] = nil
+                end
+                if type(prefs) == "table" then
+                    local oldId, newId = "b:" .. oldKey, "b:" .. mechanic.key
+                    rowAliases[oldId] = newId
+                    for _, field in ipairs({"groups", "hidden"}) do
+                        local values = prefs[field]
+                        if type(values) == "table" and values[oldId] ~= nil then
+                            if values[newId] == nil then values[newId] = values[oldId] end
+                            values[oldId] = nil
+                        end
+                    end
+                end
+            end
+        end
+        if type(prefs) == "table" and type(prefs.order) == "table" then
+            for i, id in ipairs(prefs.order) do
+                if rowAliases[id] then prefs.order[i] = rowAliases[id] end
+            end
+        end
+    end
+
+    local lucent = assignments[TP.ZONE_IDS.LUCENT_CITADEL]
+    if type(lucent) == "table" then lucent["Knot (TTHH)"] = nil end
+    local sunspire = assignments[TP.ZONE_IDS.SUNSPIRE]
+    if type(sunspire) == "table" then sunspire["Head&Wing"] = nil end
+
+    -- Preserve the existing historical slot migrations, now on canonical IDs.
+    local layoutVersion = tonumber(savedVariables.assignmentLayoutVersion) or 1
+    if layoutVersion < 2 then
+        local dreadsail = assignments[TP.ZONE_IDS.DREADSAIL_REEF]
+        local rows = type(dreadsail) == "table" and dreadsail[TP.MECHANIC_KEYS.DREADSAIL_INTERRUPTS_HM]
+        if type(rows) == "table" then
+            for i = 1, 4 do rows[i], rows[i + 4] = rows[i + 4], rows[i] end
+        end
+    end
+    if layoutVersion < 3 then
+        local rows = type(sunspire) == "table" and sunspire[TP.MECHANIC_KEYS.LOKKESTIIZ_POSITIONS_HM]
+        if type(rows) == "table" then
+            for i = 8, 1, -1 do rows[i + 2] = rows[i] end
+            rows[1] = TP.NormalizeAssignmentRow({position = "Orange 1"})
+            rows[2] = TP.NormalizeAssignmentRow({position = "Orange 2"})
+        end
+    end
+    if layoutVersion < 4 then
+        local rows = type(sunspire) == "table" and sunspire[TP.MECHANIC_KEYS.YOLNAHKRIIN_HEAD_WING_HM]
+        if type(rows) == "table" then
+            for i = 8, 5, -1 do rows[i + 2] = rows[i] end
+            for i = 4, 1, -1 do rows[i + 1] = rows[i] end
+            rows[1] = TP.NormalizeAssignmentRow({position = "Head"})
+            rows[6] = TP.NormalizeAssignmentRow({position = "Wing"})
+        end
+        savedVariables.assignmentLayoutVersion = 4
+    end
+end
+
 local function ensureAssignments(zoneId, mechKey, mechPositions)
     if type(TP.savedAssignments) ~= "table" then TP.savedAssignments = {} end
     if type(TP.savedAssignments[zoneId]) ~= "table" then TP.savedAssignments[zoneId] = {} end
 
     local mechanicDefinition = TP.GetMechanicDefinition(zoneId, mechKey)
     local mechObjects = TP.savedAssignments[zoneId][mechKey]
-    if type(mechObjects) ~= "table" then
-
-        local legacyKey = mechanicDefinition and mechanicDefinition.legacyKey
-        local legacyObjects = type(legacyKey) == "string"
-            and TP.savedAssignments[zoneId][legacyKey] or nil
-        if type(legacyObjects) == "table" then
-            mechObjects = legacyObjects
-            TP.savedAssignments[zoneId][mechKey] = mechObjects
-            TP.savedAssignments[zoneId][legacyKey] = nil
-        else
-            mechObjects = {}
-        end
-    end
+    if type(mechObjects) ~= "table" then mechObjects = {} end
     for i, pos in ipairs(mechPositions) do
         local section, chatPosition = get_chat_metadata(mechanicDefinition and mechanicDefinition.chatSections, i, pos)
         local row = mechObjects[i]
@@ -446,13 +505,18 @@ end
 
 function TP.ClearKnotAssignments(mechKey)
     mechKey = mechKey or TP.MECHANIC_KEYS.KNOT_HM
+    local definition = TP.GetMechanicDefinition(KNOT_ZONE_ID, mechKey)
+    if not definition or not isKnotMechanic(mechKey) then
+        TP.NotifyWarning("TP-ASSIGN-001")
+        return
+    end
     TP.savedAssignments = TP.savedAssignments or {}
     TP.savedAssignments[KNOT_ZONE_ID] = TP.savedAssignments[KNOT_ZONE_ID] or {}
     TP.savedAssignments[KNOT_ZONE_ID][mechKey] = nil
     if TP.SV then TP.SV.savedAssignments = TP.savedAssignments end
     TP.lastMechanicShown = nil
     if TP.UI and TP.UI.PopulateMechanicList then TP.UI:PopulateMechanicList() end
-    TP.NotifySuccess(mechKey .. " assignments cleared. Select the mechanic again to assign players.")
+    TP.NotifySuccess(definition.displayName .. " assignments cleared. Select the mechanic again to assign players.")
 end
 
 function TP.IsHoFMechanic(mechKey)
@@ -1074,9 +1138,9 @@ function TP.ForceAssignPlayerToPosition(zoneId, mechKey, positionIndex, playerNa
         return
     end
 
-    local trialData = TP.GetTrialData(zoneId)
-    local mechPositions = TP.GetMechanicPositions(zoneId, mechKey)
-    if not trialData or not mechPositions then
+    local definition = TP.GetMechanicDefinition(zoneId, mechKey)
+    local mechPositions = definition and definition.positions
+    if not mechPositions then
         TP.NotifyWarning("TP-ASSIGN-001")
         return
     end
@@ -1126,7 +1190,7 @@ function TP.ForceAssignPlayerToPosition(zoneId, mechKey, positionIndex, playerNa
     if TP.SV then TP.SV.savedAssignments = TP.savedAssignments end
 
     TP.NotifySuccess(string.format("%s was assigned to position %s in %s.",
-        normalizedName, tostring(mechPositions[positionIndex]), tostring(mechKey)))
+        normalizedName, tostring(mechPositions[positionIndex]), definition.displayName))
     if TP.UI and TP.UI.PopulateMechanicList then TP.UI:PopulateMechanicList() end
     TP.RefreshAssignmentDraft(zoneId, mechKey, mechObjects)
     return true

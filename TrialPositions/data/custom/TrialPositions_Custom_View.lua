@@ -592,17 +592,14 @@ local function createCustomAssignmentPositionLabel(UI, trialKey, mechanic, slotI
     return label
 end
 
-local function appendCustomAssignmentsSection(UI, trialKey, startY, showEmpty, inline)
-    local mechanics = TP.GetCustomMechanics(trialKey)
-    local visibleCount = #mechanics
-    if visibleCount == 0 and not showEmpty then return startY, 0 end
-
+local function appendCustomAssignmentsSection(UI, trialKey, startY, showEmpty, inline, drawBuiltin, items, clearInHeading)
+    items = items or UI:AssignmentList(trialKey)
+    local visibleCount = #items
     local palette = UI:GetPalette()
     local y = startY
 
-    if inline then y = y + 6 end
-
-    if inline and visibleCount == 0 then
+    if inline and not clearInHeading then y = y + 6 end
+    if inline and visibleCount == 0 and #TP.GetCustomMechanics(trialKey) == 0 then
         local description = UI:AcquireListControl(UI.container, CT_LABEL, "nonTrialsDescription")
         description:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 8, y)
         description.tpLayoutHeight = 34
@@ -615,29 +612,20 @@ local function appendCustomAssignmentsSection(UI, trialKey, startY, showEmpty, i
         y = y + 38
     end
 
-    if not inline then
-        -- Keep the section spacing without a theme-dependent divider.
-        y = y + 10
-
-        local heading = UI:AcquireListControl(UI.container, CT_LABEL, "customListHeading")
-        heading:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 0, y)
-        heading:SetDimensions(200, 22)
-        TP.SetListFont(heading, customThemedFont("MEDIUM_FONT", 14))
-        heading:SetText("CUSTOM ASSIGNMENTS")
-        heading:SetColor(unpack(palette.section))
-        table.insert(UI.buttons, heading)
-        y = y + 26
-    end
-
     if visibleCount == 0 then
         local empty = UI:AcquireListControl(UI.container, CT_LABEL, "customListEmptyState")
         empty:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 8, y)
-        empty:SetDimensions(244, 22)
+        local builtins = TP.GetMechanicOrder(TP.GetCustomTrialZoneId(trialKey)) or {}
+        local hasAssignments = #builtins > 0 or #TP.GetCustomMechanics(trialKey) > 0
+        empty.tpLayoutHeight = 40
+        empty.tpPanelWidthMode = "innerLabel"
+        empty:SetDimensions(244, empty.tpLayoutHeight)
         TP.SetListFont(empty, customThemedFont("MEDIUM_FONT", 14))
-        empty:SetText(inline and "No assignments yet." or "No custom assignments for this trial.")
+        empty:SetText(hasAssignments and "All assignments hidden.\nManage > Organize"
+            or "No assignments yet.\nManage > + Create Custom")
         empty:SetColor(unpack(palette.text))
         table.insert(UI.buttons, empty)
-        y = y + 26
+        y = y + empty.tpLayoutHeight + 4
     end
 
     local rows = {}
@@ -654,26 +642,46 @@ local function appendCustomAssignmentsSection(UI, trialKey, startY, showEmpty, i
             UI:UpdatePanelMouseInteractionForUIMode()
         end)
     end
-    for _, mechanic in ipairs(mechanics) do
-        local mechanicId = mechanic.id
-        local active = selectedId == mechanicId
-        if active or not canVirtualize then
-            table.insert(UI.buttons, createAssignmentMechanicRow(UI, trialKey, mechanic, y, palette))
-        else
-            TP.VirtualList.AddRow(rows, {mechanic = mechanic},
-                "custom-row:" .. tostring(trialKey) .. ":" .. tostring(mechanicId), y, 31)
-        end
-        y = y + 34
-
-        if active then
-            local assignments = ensureAssignmentTable(trialKey, mechanic)
-            for slotIndex, assignment in ipairs(assignments) do
-                local label = createCustomAssignmentPositionLabel(UI, trialKey, mechanic,
-                    slotIndex, assignment, y, palette, true, false, nil, nil, true)
-                table.insert(UI.buttons, label)
-                y = y + 21
+    for index, item in ipairs(items) do
+        if item.sectionGap then y = y + 10 end
+        if item.heading then
+            local heading = UI:AcquireListControl(UI.container, CT_LABEL, "assignmentBoss")
+            heading:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 4, y + 3)
+            heading.tpPanelWidthMode = index == 1 and clearInHeading and "headingWithClear" or "innerLabel"
+            heading.tpLayoutHeight = 22
+            TP.SetListFont(heading, customThemedFont("BOLD_FONT", 15))
+            if heading.SetWrapMode and TEXT_WRAP_MODE_ELLIPSIS then
+                heading:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS)
             end
-            y = y + 6
+            heading:SetText(item.heading)
+            heading:SetColor(unpack(palette.zoneText))
+            heading:SetMouseEnabled(false)
+            table.insert(UI.buttons, heading)
+            y = y + 28
+        elseif item.builtin then
+            y = drawBuiltin(item.builtin, y)
+        else
+            local mechanic = item.custom
+            local mechanicId = mechanic.id
+            local active = selectedId == mechanicId
+            if active or not canVirtualize then
+                table.insert(UI.buttons, createAssignmentMechanicRow(UI, trialKey, mechanic, y, palette))
+            else
+                TP.VirtualList.AddRow(rows, {mechanic = mechanic},
+                    "custom-row:" .. tostring(trialKey) .. ":" .. tostring(mechanicId), y, 31)
+            end
+            y = y + (inline and 34 or 38)
+
+            if active then
+                local assignments = ensureAssignmentTable(trialKey, mechanic)
+                for slotIndex, assignment in ipairs(assignments) do
+                    local label = createCustomAssignmentPositionLabel(UI, trialKey, mechanic,
+                        slotIndex, assignment, y, palette, true, false, nil, nil, true)
+                    table.insert(UI.buttons, label)
+                    y = y + 21
+                end
+                y = y + 6
+            end
         end
     end
     if canVirtualize then

@@ -275,6 +275,10 @@ function UI:CancelActiveChildWindow(expectedWindow)
     end
 
     if not targetWindow then return false end
+    if self.themedMenuOpen and self.themedMenuParent == targetWindow then
+        self:HideThemedMenu()
+        return true
+    end
     return self:HideChildWindow(targetWindow)
 end
 

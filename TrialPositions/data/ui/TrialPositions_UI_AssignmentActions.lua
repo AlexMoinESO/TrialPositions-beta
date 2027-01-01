@@ -91,36 +91,7 @@ function UI:ShowAssignmentChatTooltip(anchorControl, palette)
     tooltip.label:SetColor(unpack(p.text or p.title))
     tooltip:SetAlpha(self:GetWindowRootAlpha())
 
-    local rootLeft = (GuiRoot.GetLeft and GuiRoot:GetLeft()) or 0
-    local rootTop = (GuiRoot.GetTop and GuiRoot:GetTop()) or 0
-    local rootWidth = (GuiRoot.GetWidth and GuiRoot:GetWidth()) or 1920
-    local rootHeight = (GuiRoot.GetHeight and GuiRoot:GetHeight()) or 1080
-    local rootRight = rootLeft + rootWidth
-    local rootBottom = rootTop + rootHeight
-    local panelLeft = (self.window and self.window.GetLeft and self.window:GetLeft()) or (rootLeft + 20)
-    local panelRight = (self.window and self.window.GetRight and self.window:GetRight()) or (panelLeft + 280)
-    local panelTop = (self.window and self.window.GetTop and self.window:GetTop()) or (rootTop + 20)
-    local scale = self:GetMenuScalePercent() / 100
-    local scaledWidth = width * scale
-    local scaledHeight = height * scale
-    local gap = 7
-    local screenPadding = 4
-
-    local x = panelRight + gap
-    if x + scaledWidth > rootRight - screenPadding then
-        x = panelLeft - scaledWidth - gap
-    end
-
-    if x < rootLeft + screenPadding then
-        x = rootRight - scaledWidth - screenPadding
-    end
-    x = math.max(rootLeft + screenPadding, math.min(x, rootRight - scaledWidth - screenPadding))
-
-    local y = panelTop + 4
-    y = math.max(rootTop + screenPadding, math.min(y, rootBottom - scaledHeight - screenPadding))
-
-    tooltip:ClearAnchors()
-    tooltip:SetAnchor(TOPLEFT, GuiRoot, TOPLEFT, x - rootLeft, y - rootTop)
+    self:AnchorTransientPopup(tooltip, self.window, width, height, "side")
     if not self:CanShowTransientPopup(self.window) then return end
     self.assignmentChatTooltipAnchor = anchorControl
     self.assignmentChatTooltipOpen = true

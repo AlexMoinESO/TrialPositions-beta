@@ -268,6 +268,31 @@ function TP.SafeIdCounter(value)
     return math.floor(n)
 end
 
+-- Return the number of Unicode code points, or nil for malformed UTF-8.
+function TP.UTF8CharacterCount(value)
+    if type(value) ~= "string" then return nil end
+    local count, i = 0, 1
+    while i <= #value do
+        local first = value:byte(i)
+        local width
+        if first < 128 then width = 1
+        elseif first >= 194 and first <= 223 then width = 2
+        elseif first >= 224 and first <= 239 then width = 3
+        elseif first >= 240 and first <= 244 then width = 4
+        else return nil end
+        if i + width - 1 > #value then return nil end
+        for offset = 1, width - 1 do
+            local byte = value:byte(i + offset)
+            if byte < 128 or byte > 191 then return nil end
+            if offset == 1 and ((first == 224 and byte < 160)
+                or (first == 237 and byte > 159) or (first == 240 and byte < 144)
+                or (first == 244 and byte > 143)) then return nil end
+        end
+        count, i = count + 1, i + width
+    end
+    return count
+end
+
 function TP.TrimText(value, maxLength)
     value = tostring(value or "")
     value = value:gsub("[%c]", " "):gsub("|", "")

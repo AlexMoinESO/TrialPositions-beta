@@ -148,6 +148,34 @@ local function ensureThemedMenu(self)
     return menu
 end
 
+-- Native anchors keep a transient window attached even while its owner is dragged.
+-- The client clamps the popup at screen edges; only the opening direction is chosen here.
+function UI:AnchorTransientPopup(popup, anchor, width, height, placement, centered)
+    local gap = 4
+    local scale = self:GetMenuScalePercent() / 100
+    local rootLeft, rootTop = GuiRoot:GetLeft(), GuiRoot:GetTop()
+    local rootRight, rootBottom = GuiRoot:GetRight(), GuiRoot:GetBottom()
+    popup:ClearAnchors()
+    if placement == "dropdown" then
+        local below = rootBottom - anchor:GetBottom() - gap
+        local above = anchor:GetTop() - rootTop - gap
+        local x = centered and (anchor:GetWidth() - width) / 2 or 0
+        if below < height * scale and above > below then
+            popup:SetAnchor(BOTTOMLEFT, anchor, TOPLEFT, x, -gap)
+        else
+            popup:SetAnchor(TOPLEFT, anchor, BOTTOMLEFT, x, gap)
+        end
+    else
+        local right = rootRight - anchor:GetRight() - gap
+        local left = anchor:GetLeft() - rootLeft - gap
+        if right < width * scale and left > right then
+            popup:SetAnchor(TOPRIGHT, anchor, TOPLEFT, -gap, 0)
+        else
+            popup:SetAnchor(TOPLEFT, anchor, TOPRIGHT, gap, 0)
+        end
+    end
+end
+
 function UI:ShowThemedMenu(anchorControl, entries, options)
     options = options or {}
     local parentWindow = options.parentWindow or self.window
@@ -204,7 +232,7 @@ function UI:ShowThemedMenu(anchorControl, entries, options)
         button.palette = palette
         button.rowBg = row.bg
         button.rowLabel = row.label
-        row.label:SetText(isSeparator and "" or text)
+        row.label:SetText(isSeparator and "" or (entry.selected and "◆  " .. text or text))
         row.label:SetFont(getThemedFont("MEDIUM_FONT", isHeader and 13 or 14))
         row.label:SetHidden(isSeparator)
         row.divider:SetHidden(not isSeparator)
@@ -241,25 +269,7 @@ function UI:ShowThemedMenu(anchorControl, entries, options)
         self.themedMenuRows[index].button:SetHidden(true)
     end
 
-    local rootLeft = (GuiRoot.GetLeft and GuiRoot:GetLeft()) or 0
-    local rootTop = (GuiRoot.GetTop and GuiRoot:GetTop()) or 0
-    local rootHeight = (GuiRoot.GetHeight and GuiRoot:GetHeight()) or 1080
-    local anchor = anchorControl or GuiRoot
-    local anchorLeft = anchor.GetLeft and anchor:GetLeft() or (rootLeft + 20)
-    local anchorRight = anchor.GetRight and anchor:GetRight() or (anchorLeft + 220)
-    local anchorTop = anchor.GetTop and anchor:GetTop() or (rootTop + 100)
-    local anchorBottom = anchor.GetBottom and anchor:GetBottom() or (anchorTop + 20)
-    local scaledWidth = width * (self:GetMenuScalePercent() / 100)
-    local scaledHeight = height * (self:GetMenuScalePercent() / 100)
-    local x = anchorRight + 4
-    if x + scaledWidth > rootLeft + rootWidth - 4 then x = anchorLeft - scaledWidth - 4 end
-    x = math.max(rootLeft + 4, math.min(x, rootLeft + rootWidth - scaledWidth - 4))
-    local yPos = anchorTop
-    if yPos + scaledHeight > rootTop + rootHeight - 4 then yPos = anchorBottom - scaledHeight end
-    yPos = math.max(rootTop + 4, math.min(yPos, rootTop + rootHeight - scaledHeight - 4))
-
-    menu:ClearAnchors()
-    menu:SetAnchor(TOPLEFT, GuiRoot, TOPLEFT, x - rootLeft, yPos - rootTop)
+    self:AnchorTransientPopup(menu, anchorControl or parentWindow, width, height, options.placement)
     menu:SetAlpha(self:GetWindowRootAlpha())
     self.themedMenuAnchor = anchorControl
     self.themedMenuParent = parentWindow
@@ -449,29 +459,7 @@ function UI:ShowPlayerAssignmentDropdown(anchorControl, title, entries)
         self.playerAssignmentMenuRows[index].button:SetHidden(true)
     end
 
-    local rootLeft = (GuiRoot.GetLeft and GuiRoot:GetLeft()) or 0
-    local rootTop = (GuiRoot.GetTop and GuiRoot:GetTop()) or 0
-    local rootWidth = (GuiRoot.GetWidth and GuiRoot:GetWidth()) or 1920
-    local rootHeight = (GuiRoot.GetHeight and GuiRoot:GetHeight()) or 1080
-    local anchorLeft = anchorControl.GetLeft and anchorControl:GetLeft() or (rootLeft + 20)
-    local anchorRight = anchorControl.GetRight and anchorControl:GetRight() or (anchorLeft + 220)
-    local anchorTop = anchorControl.GetTop and anchorControl:GetTop() or (rootTop + 100)
-    local menuScale = self:GetMenuScalePercent() / 100
-    local scaledWidth = ASSIGNMENT_PLAYER_MENU_WIDTH * menuScale
-    local scaledHeight = height * menuScale
-    local x = anchorRight + 6
-    if x + scaledWidth > rootLeft + rootWidth - 4 then
-        x = anchorLeft - scaledWidth - 6
-    end
-    x = math.max(rootLeft + 4, math.min(x, rootLeft + rootWidth - scaledWidth - 4))
-    local y = anchorTop - 5
-    if y + scaledHeight > rootTop + rootHeight - 4 then
-        y = rootTop + rootHeight - scaledHeight - 4
-    end
-    y = math.max(rootTop + 4, y)
-
-    menu:ClearAnchors()
-    menu:SetAnchor(TOPLEFT, GuiRoot, TOPLEFT, x - rootLeft, y - rootTop)
+    self:AnchorTransientPopup(menu, anchorControl, ASSIGNMENT_PLAYER_MENU_WIDTH, height, "side")
     menu:SetAlpha(self:GetWindowRootAlpha())
     self.playerAssignmentMenuAnchor = anchorControl
     self.playerAssignmentMenuOpen = true
@@ -683,22 +671,7 @@ function UI:ShowTrialDropdown(anchorControl)
         self.trialDropdownRows[index].button:SetHidden(true)
     end
 
-    dropdown:ClearAnchors()
-    local screenHeight = GuiRoot and GuiRoot.GetHeight and GuiRoot:GetHeight() or 0
-    local screenLeft = GuiRoot and GuiRoot.GetLeft and GuiRoot:GetLeft() or 0
-    local screenRight = screenLeft + rootWidth
-    local anchorLeft = anchorControl.GetLeft and anchorControl:GetLeft() or screenLeft + 8
-    local anchorWidth = anchorControl.GetWidth and anchorControl:GetWidth() or dropdownWidth
-    local desiredLeft = anchorLeft + ((anchorWidth - dropdownWidth) / 2)
-    desiredLeft = math.max(screenLeft + panelInset, math.min(desiredLeft, screenRight - dropdownWidth - panelInset))
-    local horizontalOffset = desiredLeft - anchorLeft
-    local selectorBottom = anchorControl.GetBottom and anchorControl:GetBottom() or nil
-    local scaledPopupHeight = popupHeight * (self:GetMenuScalePercent() / 100)
-    if screenHeight > 0 and selectorBottom and selectorBottom + scaledPopupHeight + 4 > screenHeight then
-        dropdown:SetAnchor(BOTTOMLEFT, anchorControl, TOPLEFT, horizontalOffset, -3)
-    else
-        dropdown:SetAnchor(TOPLEFT, anchorControl, BOTTOMLEFT, horizontalOffset, 3)
-    end
+    self:AnchorTransientPopup(dropdown, anchorControl, dropdownWidth, popupHeight, "dropdown", true)
 
     dropdown:SetAlpha(self:GetWindowRootAlpha())
     if not self:CanShowTransientPopup(self.window, true) then return end

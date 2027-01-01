@@ -20,7 +20,6 @@ local createButton = Dialogs.createButton
 local createSelectionToolbarButtons = Dialogs.createSelectionToolbarButtons
 local applySavedWindowOpacity = Dialogs.applySavedWindowOpacity
 local prepareStandardChildWindow = Dialogs.prepareStandardChildWindow
-local refreshButtonBasePalette = Dialogs.refreshButtonBasePalette
 local ensureDialogScrollContainer = Dialogs.ensureDialogScrollContainer
 local getAssignmentTrialOptions = Dialogs.getAssignmentTrialOptions
 local hideAssignmentTrialMenu = Dialogs.hideAssignmentTrialMenu
@@ -46,14 +45,18 @@ local function getExportableAssignments()
     TP.InvalidateGroupSnapshot()
     local entries = {}
     for _, option in ipairs(getAssignmentTrialOptions()) do
-        for index, mechanic in ipairs(TP.GetCustomMechanics(option.key)) do
-            if mechanic and mechanic.id then
-                table.insert(entries, {
-                    trialKey = option.key,
-                    trialName = option.label,
-                    mechanic = mechanic,
-                    selectionKey = option.key .. "\31" .. tostring(mechanic.id or index),
-                })
+        for _, group in ipairs(TP.UI:OrganizerGroups(option.key)) do
+            for _, item in ipairs(group) do
+                local mechanic = item.custom
+                if mechanic and mechanic.id then
+                    table.insert(entries, {
+                        trialKey = option.key,
+                        trialName = option.label,
+                        heading = group.name,
+                        mechanic = mechanic,
+                        selectionKey = option.key .. "\31" .. tostring(mechanic.id),
+                    })
+                end
             end
         end
     end
@@ -102,6 +105,36 @@ local function bindListLabel(window, item, pool)
         item.tpScrollAnchorHeight, item.font or "ZoFontGameSmall", item.color, nil, pool, item.poolKey)
 end
 
+local function createCompactListButton(parent, text, x, y, width, height, callback, pool, poolKey, palette)
+    local button = createButton(parent, text, x, y, width, height, callback, pool, poolKey)
+    button:SetDrawLevel(2)
+    button.tpQuiet = true
+    setCustomButtonEnabled(button, true, palette)
+    return button
+end
+
+local function createListSurface(parent, pool, poolKey, x, y, width, height, fill, edge)
+    local bg = pool:AcquireListControl(parent, CT_BACKDROP, poolKey)
+    bg:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
+    bg:SetDimensions(width, height)
+    bg:SetDrawLevel(0)
+    bg:SetEdgeTexture(nil, 1, 1, 1)
+    bg:SetCenterColor(unpack(fill))
+    bg:SetEdgeColor(unpack(edge))
+    bg:SetAlpha(1)
+    bg:SetMouseEnabled(false)
+    return bg
+end
+
+local function bindTrialListHeading(parent, item, pool, palette, key)
+    local y = item.tpScrollAnchorY
+    createListSurface(parent, pool, key .. "Surface", 0, y, CHILD_WINDOW_CONTENT_WIDTH - 8,
+        30, palette.header, palette.headerEdge)
+    local label = createLabel(parent, item.text, 10, y, CHILD_WINDOW_CONTENT_WIDTH - 28, 30,
+        "ZoFontWinH4", palette.title, nil, pool, key)
+    label:SetDrawLevel(1)
+end
+
 local function refreshCheckboxes(window, changedKey)
     if changedKey then
         local button = window.checkboxControls and window.checkboxControls[changedKey]
@@ -126,14 +159,20 @@ local function capture_list(window)
     return TP.UI:CaptureSemanticScrollState(window.scrollArea, anchors)
 end
 
+-- Both export entry points use the same result and explicit size-fallback flow.
+local function showAssignmentExport(code, reason, legacy, trialKey, returnWindow)
+    if not code and not legacy then
+        TP.NotifyTransferIssue(reason or "EXPORT_INTERNAL")
+        return false
+    end
+    openTransferWindow("export", code or legacy, trialKey, false, returnWindow, not code)
+    return true
+end
+
 local function singleExportMenuEntry(trialKey, mechanicId, returnWindow)
     return {label = "Export this assignment", callback = function()
-        local code, exportError = TP.ExportCustomMechanics(trialKey, mechanicId)
-        if not code then
-            TP.NotifyTransferIssue(exportError or "EXPORT_INTERNAL")
-            return
-        end
-        openTransferWindow("export", code, trialKey, false, returnWindow)
+        local code, reason, legacy = TP.ExportCustomMechanics(trialKey, mechanicId)
+        showAssignmentExport(code, reason, legacy, trialKey, returnWindow)
     end}
 end
 
@@ -264,15 +303,21 @@ local function showExportTrialMenu(anchor)
             for _, entry in ipairs(picker.entries) do
                 trialCounts[entry.trialKey] = (trialCounts[entry.trialKey] or 0) + 1
             end
-            local previousTrialKey
+            local previousTrialKey, previousHeading
             for _, entry in ipairs(picker.entries) do
                 local entryKey, trialKey = entry.selectionKey, entry.trialKey
                 if trialKey ~= previousTrialKey then
                     if previousTrialKey then y = y + 8 end
-                    previousTrialKey = trialKey
+                    previousTrialKey, previousHeading = trialKey, nil
                     addLabel("export-trial:" .. tostring(trialKey),
                         tostring(entry.trialName or "Unknown trial") .. "  ·  " .. tostring(trialCounts[trialKey]),
                         2, 600, 20, palette.section, "exportPickerTrialHeading")
+                    y = y + 24
+                end
+                if entry.heading ~= previousHeading then
+                    previousHeading = entry.heading
+                    addLabel("export-heading:" .. trialKey .. ":" .. entry.heading,
+                        entry.heading, 12, 590, 20, palette.zoneText, "exportPickerCategoryHeading")
                     y = y + 24
                 end
                 TP.VirtualList.AddRow(rows, {kind = "assignment", entry = entry, entryKey = entryKey},
@@ -319,13 +364,11 @@ local function showExportTrialMenu(anchor)
             TP.NotifyWarning(nil, "Select at least one custom assignment to export.")
             return
         end
-        local code, exportError = TP.ExportSelectedCustomMechanics(selectedItems)
-        if not code then
-            TP.NotifyTransferIssue(exportError or "EXPORT_INTERNAL")
-            return
+        local code, reason, legacy = TP.ExportSelectedCustomMechanics(selectedItems)
+        -- Return to the same selection when only the smaller legacy code fits.
+        if showAssignmentExport(code, reason, legacy, nil, not code and picker or nil) then
+            hideChildWindow(picker)
         end
-        openTransferWindow("export", code, nil)
-        hideChildWindow(picker)
     end, TP.UI, "exportPickerExportButton")
     picker.exportSelectedButton = exportSelected
     local close = createButton(picker, "Close", 544, CHILD_WINDOW_FOOTER_Y, 78, CHILD_WINDOW_FOOTER_HEIGHT, function()
@@ -360,9 +403,11 @@ local function showCustomAssignmentBin()
     prepareStandardChildWindow(bin, "DELETED CUSTOM ASSIGNMENTS")
     applySavedWindowOpacity(bin)
 
+    local listTop = CHILD_WINDOW_LIST_TOP + 26
+    local listHeight = CHILD_WINDOW_LIST_HEIGHT - 26
     local scrollOk, scrollError = ensureDialogScrollContainer(
-        bin, "TrialPositionsCustomBinScrollViewport", CHILD_WINDOW_MARGIN, CHILD_WINDOW_LIST_TOP,
-        CHILD_WINDOW_CONTENT_WIDTH, CHILD_WINDOW_LIST_HEIGHT)
+        bin, "TrialPositionsCustomBinScrollViewport", CHILD_WINDOW_MARGIN, listTop,
+        CHILD_WINDOW_CONTENT_WIDTH, listHeight)
     if not scrollOk then
         hideChildWindow(bin)
         TP.NotifyError("TP-CUSTOM-003")
@@ -384,14 +429,20 @@ local function showCustomAssignmentBin()
 
     local palette = TP.UI:GetPalette()
     local instruction = createLabel(bin,
-        "Use the left checkboxes to select entries. Click a row to preview its saved positions before restoring or deleting.",
-        CHILD_WINDOW_MARGIN, 44, CHILD_WINDOW_CONTENT_WIDTH, 24, "ZoFontGameSmall", palette.text, nil, TP.UI, "binInstructionLabel")
+        "Click a row to preview · Select entries to restore or permanently delete.",
+        CHILD_WINDOW_MARGIN, 40, CHILD_WINDOW_CONTENT_WIDTH, 26, "ZoFontGameSmall", palette.text, nil, TP.UI, "binInstructionLabel")
     table.insert(bin.controls, instruction)
 
     local status = createLabel(bin, "", 18, 70, 350, 20,
         "ZoFontGameSmall", palette.section, nil, TP.UI, "binStatusLabel")
     bin.statusLabel = status
     table.insert(bin.controls, status)
+    local nameColumn = createLabel(bin, "Assignment", 54, 100, 350, 26,
+        "ZoFontGameSmall", palette.section, nil, TP.UI, "binNameColumn")
+    local categoryColumn = createLabel(bin, "Category", 442, 100, 168, 26,
+        "ZoFontGameSmall", palette.section, TEXT_ALIGN_RIGHT, TP.UI, "binCategoryColumn")
+    table.insert(bin.controls, nameColumn)
+    table.insert(bin.controls, categoryColumn)
 
     local function getTrash()
         return TP.SV.customAssignmentTrash or {}
@@ -421,7 +472,10 @@ local function showCustomAssignmentBin()
     local renderRows
     local function bindRow(item, pool)
         local y = item.tpScrollAnchorY
-        if item.kind == "label" then
+        if item.kind == "heading" then
+            bindTrialListHeading(bin.scrollChild, item, pool, palette, "binTrialHeading")
+            return
+        elseif item.kind == "label" then
             bindListLabel(bin, item, pool)
             return
         elseif item.kind == "position" then
@@ -431,19 +485,32 @@ local function showCustomAssignmentBin()
         end
         local entryRef = item.entryRef
         local expanded = bin.expandedEntry == entryRef
-        bin.checkboxControls[entryRef] = createButton(bin.scrollChild,
+        bin.checkboxControls[entryRef] = createCompactListButton(bin.scrollChild,
             bin.selected[entryRef] and "[x]" or "[ ]", 0, y, 30, 28, function()
                 disarmDelete()
                 bin.selected[entryRef] = not bin.selected[entryRef]
                 updateSelectionUI(entryRef)
-            end, pool, "binSelectRow")
-        createRow(bin.scrollChild, "•  " .. tostring(item.title), y, palette, expanded, 568,
-            function(_, mouseButton)
-                if mouseButton ~= MOUSE_BUTTON_INDEX_LEFT then return end
+            end, pool, "binSelectRow", palette)
+        local row = createCompactListButton(bin.scrollChild,
+            (expanded and "−  " or "+  ") .. tostring(item.title), 36, y, 556, 28, function()
                 local state = capture_list(bin)
                 bin.expandedEntry = not expanded and entryRef or nil
                 renderRows(state)
-            end, pool, "binAssignmentRow", 36)
+            end, pool, "binAssignmentRow", palette)
+        row.tpTone = expanded and "active" or nil
+        setCustomButtonEnabled(row, true, palette)
+        row.label:ClearAnchors()
+        row.label:SetAnchor(TOPLEFT, row, TOPLEFT, 0, 0)
+        row.label:SetAnchor(BOTTOMRIGHT, row, BOTTOMRIGHT, -176, 0)
+        row.label:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
+        local category = createLabel(bin.scrollChild, item.heading, 424, y, 168, 28,
+            "ZoFontGameSmall", palette.section, TEXT_ALIGN_RIGHT, pool, "binAssignmentCategory")
+        category:SetDrawLevel(3)
+        category:SetMouseEnabled(false)
+        if TEXT_WRAP_MODE_ELLIPSIS then
+            row.label:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS)
+            category:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS)
+        end
     end
     renderRows = function(scrollState)
         disarmDelete()
@@ -476,29 +543,29 @@ local function showCustomAssignmentBin()
 
             for groupIndex, group in ipairs(trialGroupOrder) do
                 if groupIndex > 1 then y = y + 8 end
-                TP.VirtualList.AddRow(rows, {kind = "label",
-                    text = tostring(group.label) .. "  ·  " .. tostring(#group.entries),
-                    x = 2, width = 600, color = palette.section, poolKey = "binTrialHeading"},
-                    "bin-trial:" .. tostring(group.key), y, 20)
-                y = y + 24
+                TP.VirtualList.AddRow(rows, {kind = "heading",
+                    text = tostring(group.label) .. "  ·  " .. tostring(#group.entries)},
+                    "bin-trial:" .. tostring(group.key), y, 30)
+                y = y + 34
                 for _, groupedEntry in ipairs(group.entries) do
                     local entryRef = groupedEntry.entry
                     local mechanic = type(entryRef) == "table" and entryRef.mechanic
                     local entryKey = type(entryRef) == "table" and ("bin-entry:" .. tostring(entryRef))
                         or ("bin-entry:damaged:" .. tostring(groupedEntry.originalIndex) .. ":" .. tostring(entryRef))
                     TP.VirtualList.AddRow(rows, {kind = "assignment", entryRef = entryRef,
-                        title = type(mechanic) == "table" and mechanic.title or "Damaged assignment"},
+                        title = type(mechanic) == "table" and mechanic.title or "Damaged assignment",
+                        heading = TP.GetTrashAssignmentHeading(entryRef)},
                         entryKey .. ":check", y, 28)
-                    y = y + 31
+                    y = y + 29
                     if bin.expandedEntry == entryRef then
                         y = describeBinAssignmentPreview(rows, entryRef, entryKey, y, palette)
                     end
-                    y = y + 3
+                    y = y + 1
                 end
             end
         end
         bin.virtualList:SetLayout(rows, CHILD_WINDOW_CONTENT_WIDTH,
-            math.max(CHILD_WINDOW_LIST_HEIGHT, y + 4), scrollState, bindRow)
+            math.max(listHeight, y + 4), scrollState, bindRow)
         updateSelectionUI()
     end
 
@@ -654,7 +721,17 @@ local function showCustomAssignmentManager()
     end
     if not ensureTables() then return end
 
-    local entries = getExportableAssignments()
+    local ui = TP.UI
+    local options = getAssignmentTrialOptions()
+    local filter = ui.myAssignmentsTrialKey or options[1].key
+    local function filteredEntries()
+        local result = {}
+        for _, entry in ipairs(getExportableAssignments()) do
+            if not filter or filter == entry.trialKey then result[#result + 1] = entry end
+        end
+        return result
+    end
+    local entries = filteredEntries()
     local manager = TP.CustomAssignmentManagerWindow
     if not manager then
         manager = TP.UI:CreateChildWindow("TrialPositionsCustomAssignmentManager")
@@ -662,12 +739,14 @@ local function showCustomAssignmentManager()
         if TP.UI and TP.UI.RegisterScalableMenu then TP.UI:RegisterScalableMenu(manager) end
     end
 
-    prepareStandardChildWindow(manager, "ORGANIZE CUSTOM ASSIGNMENTS")
+    prepareStandardChildWindow(manager, "ORGANIZE ASSIGNMENTS")
     applySavedWindowOpacity(manager)
 
+    local listTop = CHILD_WINDOW_LIST_TOP + 26
+    local listHeight = CHILD_WINDOW_LIST_HEIGHT - 26
     local scrollOk, scrollError = ensureDialogScrollContainer(
-        manager, "TrialPositionsCustomManagerScrollViewport", CHILD_WINDOW_MARGIN, CHILD_WINDOW_LIST_TOP,
-        CHILD_WINDOW_CONTENT_WIDTH, CHILD_WINDOW_LIST_HEIGHT)
+        manager, "TrialPositionsCustomManagerScrollViewport", CHILD_WINDOW_MARGIN, listTop,
+        CHILD_WINDOW_CONTENT_WIDTH, listHeight)
     if not scrollOk then
         TP.NotifyError("TP-CUSTOM-004")
         return
@@ -677,34 +756,47 @@ local function showCustomAssignmentManager()
     manager.controls = manager.controls or {}
     manager.checkboxControls = manager.checkboxControls or {}
     manager.virtualList = manager.virtualList or TP.VirtualList.New(manager, nil, function(row)
-        if row.entryKey then manager.checkboxControls[row.entryKey] = nil end
+        if row.mechanic and row.entryKey then manager.checkboxControls[row.entryKey] = nil end
     end)
     TP.UI:BeginListControlReuse()
 
-    if not manager.instruction then
-        manager.instruction = createLabel(manager,
-            "Reorder within each group using ↑ / ↓. Checkboxes are only for multi-delete.",
-            CHILD_WINDOW_MARGIN, 44, CHILD_WINDOW_CONTENT_WIDTH, 24, "ZoFontGameSmall", palette.text, nil, TP.UI, "customOrganizerInstruction")
-        manager.selectionLabel = createLabel(manager, "", 18, 74, 340, 20,
-            "ZoFontGameSmall", palette.section, nil, TP.UI, "customOrganizerSelectionLabel")
-        manager.selectAllButton, manager.clearButton = createSelectionToolbarButtons(manager,
-            function() end, function() end,
-            TP.UI, "customOrganizerSelectAllButton", "customOrganizerClearButton")
-        manager.deleteButton = createButton(manager, "Move selected to Bin", 360, CHILD_WINDOW_FOOTER_Y, 168, CHILD_WINDOW_FOOTER_HEIGHT, function() end,
-            TP.UI, "customOrganizerDeleteButton")
-        manager.closeButton = createButton(manager, "Close", 536, CHILD_WINDOW_FOOTER_Y, 86, CHILD_WINDOW_FOOTER_HEIGHT, function() end,
-            TP.UI, "customOrganizerCloseButton")
-        manager.controls = {manager.instruction, manager.selectionLabel, manager.selectAllButton,
-            manager.clearButton, manager.deleteButton, manager.closeButton}
-    else
-
-        manager.instruction:SetColor(unpack(palette.text))
-        manager.selectionLabel:SetColor(unpack(palette.section))
+    for _, control in ipairs(manager.controls) do control:SetHidden(true) end
+    manager.controls = {}
+    local function keep(control)
+        table.insert(manager.controls, control)
+        return control
     end
-    for _, button in ipairs({manager.selectAllButton, manager.clearButton,
-        manager.deleteButton, manager.closeButton}) do
-        refreshButtonBasePalette(button, palette)
+    local function tool(label, x, y, width, poolKey)
+        return keep(createButton(manager, label, x, y, width, 28, function() end, ui, poolKey))
     end
+    local trialButton = tool("", 18, 40, 252, "organizerTrial")
+    local hint = keep(createLabel(manager, "↑ / ↓   Move within and between categories",
+        282, 39, 340, 16, "ZoFontGameSmall", palette.text, nil, ui, "organizerHint"))
+    keep(createLabel(manager, "Right-click custom headings or assignments for options.",
+        282, 53, 340, 16, "ZoFontGameSmall", palette.section, nil, ui, "organizerContextHint"))
+    manager.selectionLabel = keep(createLabel(manager, "", 18, 72, 420, 22,
+        "ZoFontGameSmall", palette.section, nil, ui, "customOrganizerSelectionLabel"))
+    manager.selectAllButton, manager.clearButton = createSelectionToolbarButtons(manager,
+        function() end, function() end, ui, "customOrganizerSelectAllButton", "customOrganizerClearButton")
+    keep(manager.selectAllButton)
+    keep(manager.clearButton)
+    -- Fixed column labels remain visible as the virtualized trial list scrolls.
+    keep(createLabel(manager, "Category / Assignment", 26, 100, 370, 26,
+        "ZoFontGameSmall", palette.section, nil, ui, "organizerColumnName"))
+    keep(createLabel(manager, "Visibility", 442, 100, 82, 26,
+        "ZoFontGameSmall", palette.section, TEXT_ALIGN_CENTER, ui, "organizerColumnVisibility"))
+    keep(createLabel(manager, "Order", 526, 100, 86, 26,
+        "ZoFontGameSmall", palette.section, TEXT_ALIGN_CENTER, ui, "organizerColumnOrder"))
+    local edit = keep(Dialogs.createEditBox(manager, "", 18, CHILD_WINDOW_FOOTER_Y, 192, 28, 32,
+        ui, "organizerHeadingBg", "organizerHeadingInput"))
+    keep(edit.background)
+    edit:SetDefaultText("New heading name")
+    edit:SetDefaultTextColor(unpack(palette.section))
+    local addButton = tool("+ Heading", 216, CHILD_WINDOW_FOOTER_Y, 110, "organizerAddHeading")
+    manager.deleteButton = tool("Move selected to Bin", 336, CHILD_WINDOW_FOOTER_Y, 192, "customOrganizerDeleteButton")
+    manager.closeButton = tool("Close", 536, CHILD_WINDOW_FOOTER_Y, 86, "customOrganizerCloseButton")
+    local footerHint = keep(createLabel(manager, "Select a trial to add headings.", 18, CHILD_WINDOW_FOOTER_Y,
+        310, 28, "ZoFontGameSmall", palette.section, nil, ui, "organizerFooterHint"))
 
     manager.entries = entries
     manager.selected = {}
@@ -721,8 +813,7 @@ local function showCustomAssignmentManager()
     local function updateSelectionUI(changedEntryKey)
         local count = selection_count(manager.entries, manager.selected)
         refreshCheckboxes(manager, changedEntryKey)
-        manager.selectionLabel:SetText(tostring(count) .. " selected for deletion  ·  "
-            .. tostring(#manager.entries) .. " total")
+        manager.selectionLabel:SetText(tostring(count) .. " of " .. tostring(#manager.entries) .. " custom assignments selected")
         setCustomButtonEnabled(manager.selectAllButton, #manager.entries > count)
         setCustomButtonEnabled(manager.clearButton, count > 0)
         setCustomButtonEnabled(manager.deleteButton, count > 0)
@@ -733,31 +824,66 @@ local function showCustomAssignmentManager()
 
     local renderList
     local function refreshEntries(scrollState)
-        manager.entries = getExportableAssignments()
+        manager.entries = filteredEntries()
         if not scrollState then scrollState = {offset = 0, anchors = {}} end
         renderList(scrollState)
     end
 
-    local function moveEntry(entry, direction)
+    local function refreshAfterChange(anchor, delta)
         disarmDelete()
+        local state = capture_list(manager)
+        if anchor then state.anchors = {{key = anchor, screenDelta = delta or 64}} end
+        refreshEntries(state)
+        if ui.activeTab == "builtIn" then ui:PopulateMechanicList() end
+    end
 
-        local mechanics = TP.GetCustomMechanics(entry.trialKey)
-        local index
-        for i, mechanic in ipairs(mechanics) do
-            if mechanic and mechanic.id == entry.mechanic.id then
-                index = i
-                break
-            end
+    local function chooseTrial(key)
+        filter = key
+        manager.selected, manager.expandedEntryKey = {}, nil
+        ui:ReleaseChildWindowFocus(manager)
+        edit:SetText("")
+        disarmDelete()
+        refreshEntries({offset = 0})
+    end
+    trialButton.tpDialogAction = function()
+        local choices = {{label = "All trials & Non-Trials", selected = not filter,
+            callback = function() chooseTrial(nil) end}}
+        for _, option in ipairs(options) do
+            local key = option.key
+            choices[#choices + 1] = {label = option.label, selected = filter == key,
+                callback = function() chooseTrial(key) end}
         end
-        if not index then return end
-        local targetIndex = index + (direction == "up" and -1 or 1)
-        if targetIndex < 1 or targetIndex > #mechanics then return end
-        local scrollState = capture_list(manager)
-        mechanics[index], mechanics[targetIndex] = mechanics[targetIndex], mechanics[index]
-        manager.entries = getExportableAssignments()
-        renderList(scrollState)
-        if TP.UI and TP.UI.activeTab == "builtIn" and TP.UI.PopulateMechanicList then
-            TP.UI:PopulateMechanicList()
+        ui:ShowThemedMenu(trialButton, choices, {parentWindow = manager, width = 252, placement = "dropdown"})
+    end
+
+    local function headingKey(key, name)
+        return "organize-heading:" .. key .. ":" .. name
+    end
+    local function addHeading()
+        if not filter then return end
+        local pos, err = ui:EditHeading(filter, "add", nil, edit:GetText())
+        if not pos then
+            TP.NotifyWarning(nil, err)
+            return
+        end
+        edit:SetText("")
+        ui:ReleaseChildWindowFocus(manager)
+        refreshAfterChange(headingKey(filter, ui:OrganizerGroups(filter)[pos].name))
+    end
+    edit:SetHandler("OnEnter", addHeading)
+    addButton.tpDialogAction = addHeading
+
+    local function changeRow(item, action, value)
+        if item.kind == "section" then
+            if not ui:EditHeading(item.trialKey, action, item.index, value) then return end
+        elseif not ui:OrganizeAssignment(item.trialKey, item.id, action, value) then
+            return
+        end
+        if action == "move" then
+            local _, offset = manager.scrollArea:GetScrollOffsets()
+            refreshAfterChange(item.tpScrollAnchorKey, item.tpScrollAnchorY - (offset or 0))
+        else
+            refreshAfterChange(action == "assign" and item.tpScrollAnchorKey or nil)
         end
     end
 
@@ -824,83 +950,120 @@ local function showCustomAssignmentManager()
 
     local function bindRow(item, pool)
         local y = item.tpScrollAnchorY
+        local parent = manager.scrollChild
         local contentWidth = CHILD_WINDOW_CONTENT_WIDTH
         if item.kind == "heading" then
-            createLabel(manager.scrollChild, item.text, 2, y, contentWidth - 4, 20,
-                "ZoFontGameSmall", palette.section, nil, pool, "customOrganizerTrialHeading")
+            bindTrialListHeading(parent, item, pool, palette, "customOrganizerTrialHeading")
             return
         elseif item.kind == "empty" then
             createLabel(manager.scrollChild, item.text, 12, y, contentWidth - 24, 34,
                 "ZoFontGameSmall", palette.text, nil, pool, "customOrganizerEmptyState")
             return
         elseif item.kind == "position" then
-            createCustomAssignmentPositionLabel(TP.UI, item.trialKey, item.mechanic,
+            local label = createCustomAssignmentPositionLabel(TP.UI, item.trialKey, item.mechanic,
                 item.slotIndex, item.assignment, y, palette, false, true,
                 manager.scrollChild, nil, nil, pool)
+            label:SetAlpha(item.hidden and ui.DISABLED_BUTTON_ALPHA or 1)
             return
         end
 
-        local mechanicRef = item.mechanic
-        local mechanicId = tostring(mechanicRef.id)
-        local rowIndex = item.index
-        local rowTrialKey = item.trialKey
+        local section = item.kind == "section"
+        local custom = item.mechanic
         local entryKey = item.entryKey
-        local selected = manager.selected[entryKey] == true
-        local expanded = manager.expandedEntryKey == entryKey
-        local checkButton = createButton(manager.scrollChild, selected and "[x]" or "[ ]",
-            0, y, 30, 28, function()
+        local function rowButton(text, x, width, callback, poolKey)
+            return createCompactListButton(parent, text, x, y, width, 28, callback, pool, poolKey, palette)
+        end
+        local title
+        if section then
+            local bg = createListSurface(parent, pool, "organizerCategorySurface", 0, y, contentWidth - 8,
+                28, palette.row, palette.rowEdge)
+            bg:SetAlpha(item.hidden and ui.DISABLED_BUTTON_ALPHA or 1)
+            if item.isCustom then
+                local row
+                local function headingMenu()
+                    disarmDelete()
+                    local choices = {
+                        {header = true, label = "Assignments move to General."},
+                        {label = "Delete heading", tone = "danger", callback = function()
+                            changeRow(item, "delete", item.groupName)
+                        end},
+                    }
+                    ui:ShowThemedMenu(row, choices, {parentWindow = manager, width = 300})
+                end
+                row = rowButton(item.groupName, 10, 326, headingMenu, "organizerCustomSection")
+                row.tpDialogContextAction = headingMenu
+                title = row.label
+                title:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
+                title:SetColor(unpack(palette.zoneText))
+            else
+                title = createLabel(parent, item.groupName, 10, y, 326, 28, "ZoFontGame",
+                    palette.zoneText, nil, pool, "organizerSection")
+            end
+            local count = createLabel(parent, tostring(item.count), 340, y, 64, 28, "ZoFontGameSmall",
+                palette.section, TEXT_ALIGN_RIGHT, pool, "organizerCategoryCount")
+            count:SetDrawLevel(1)
+            count:SetAlpha(item.hidden and ui.DISABLED_BUTTON_ALPHA or 1)
+        elseif custom then
+            local selected = manager.selected[entryKey] == true
+            manager.checkboxControls[entryKey] = rowButton(selected and "[x]" or "[ ]", 0, 30, function()
                 disarmDelete()
                 manager.selected[entryKey] = not manager.selected[entryKey]
                 updateSelectionUI(entryKey)
-            end, pool, "customOrganizerSelectRow")
-        manager.checkboxControls[entryKey] = checkButton
-
-        createRow(manager.scrollChild, "•  " .. tostring(mechanicRef.title or "Untitled"),
-            y, palette, expanded, 446, function(control, mouseButton)
-                if mouseButton == MOUSE_BUTTON_INDEX_LEFT then
-                    local state = capture_list(manager)
-                    if expanded then
-                        manager.expandedEntryKey = nil
-                    else
-                        manager.expandedEntryKey = entryKey
-                    end
-                    renderList(state)
-                elseif mouseButton == MOUSE_BUTTON_INDEX_RIGHT then
-                    TP.UI:ShowThemedMenu(control, {
-                        {label = "Edit custom assignment", callback = function()
-                            openMechanicEditor(rowTrialKey, findMechanic(rowTrialKey, mechanicId))
-                        end},
-                        singleExportMenuEntry(rowTrialKey, mechanicId),
-                        {separator = true},
-                        {label = "Delete custom assignment", tone = "danger", callback = function()
-                            local state = capture_list(manager)
-                            local ok, reason = TP.DeleteCustomAssignmentToTrash(rowTrialKey, mechanicId)
-                            if not ok then
-                                if reason == "SAVED_DATA_NOT_READY" then
-                                    TP.NotifyError("TP-DATA-003")
-                                else
-                                    TP.NotifyWarning("TP-CUSTOM-005")
-                                end
-                                return
-                            end
-                            manager.selected[entryKey] = nil
-                            if manager.expandedEntryKey == entryKey then manager.expandedEntryKey = nil end
-                            refreshEntries(state)
-                            if TP.UI and TP.UI.PopulateMechanicList then TP.UI:PopulateMechanicList() end
-                        end},
-                    }, {parentWindow = manager})
-                end
-            end, pool, "customOrganizerAssignmentRow", 36)
-
-        local upButton = createButton(manager.scrollChild, "↑", 488, y, 36, 28,
-            function() moveEntry({trialKey = rowTrialKey, mechanic = mechanicRef}, "up") end,
-            pool, "customOrganizerMoveUp")
-        setCustomButtonEnabled(upButton, rowIndex > 1, palette)
-
-        local downButton = createButton(manager.scrollChild, "↓", 530, y, 36, 28,
-            function() moveEntry({trialKey = rowTrialKey, mechanic = mechanicRef}, "down") end,
-            pool, "customOrganizerMoveDown")
-        setCustomButtonEnabled(downButton, rowIndex < item.groupCount, palette)
+            end, "customOrganizerSelectRow")
+            local expanded = manager.expandedEntryKey == entryKey
+            local row = rowButton((expanded and "−  " or "+  ") .. item.title, 36, 376, function()
+                disarmDelete()
+                local state = capture_list(manager)
+                manager.expandedEntryKey = not expanded and entryKey or nil
+                renderList(state)
+            end, "customOrganizerAssignmentRow")
+            title = row.label
+            title:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
+            row.tpTone = item.hidden and "muted" or (expanded and "active" or nil)
+            setCustomButtonEnabled(row, true, palette)
+            row.tpDialogContextAction = function()
+                disarmDelete()
+                ui:ShowThemedMenu(row, {
+                    {label = "Edit custom assignment", callback = function()
+                        openMechanicEditor(item.trialKey, findMechanic(item.trialKey, custom.id), nil, manager)
+                    end},
+                    singleExportMenuEntry(item.trialKey, custom.id, manager),
+                    {label = "Move to Bin", tone = "danger", callback = function()
+                        local ok, reason = TP.DeleteCustomAssignmentToTrash(item.trialKey, custom.id)
+                        if not ok then
+                            if reason == "SAVED_DATA_NOT_READY" then TP.NotifyError("TP-DATA-003")
+                            else TP.NotifyWarning("TP-CUSTOM-005") end
+                            return
+                        end
+                        manager.selected[entryKey] = nil
+                        if manager.expandedEntryKey == entryKey then manager.expandedEntryKey = nil end
+                        refreshAfterChange()
+                    end},
+                }, {parentWindow = manager})
+            end
+        else
+            title = createLabel(parent, "•  " .. item.title, 36, y, 372, 28,
+                "ZoFontGame", palette.text, nil, pool, "organizerDefault")
+        end
+        if title.SetWrapMode and TEXT_WRAP_MODE_ELLIPSIS then title:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS) end
+        title:SetAlpha(item.hidden and ui.DISABLED_BUTTON_ALPHA or 1)
+        title:SetDrawLevel(3)
+        local action = item.hidden and "Show" or "Hide"
+        if section then action = action .. " title" end
+        local visibility = rowButton(action, 424, 82,
+            function() changeRow(item, "toggle") end, "organizerVisibility")
+        visibility.tpTone = item.hidden and "active" or nil
+        setCustomButtonEnabled(visibility, true, palette)
+        if not section or item.index > 1 then
+            local up = rowButton("↑", 510, 38, function() changeRow(item, "move", -1) end, "customOrganizerMoveUp")
+            local down = rowButton("↓", 554, 38, function() changeRow(item, "move", 1) end, "customOrganizerMoveDown")
+            local canUp = section and item.index > 2
+                or not section and (item.index > 1 or item.sectionIndex > 1)
+            local canDown = section and item.index < item.groupCount
+                or not section and (item.index < item.groupCount or item.sectionIndex < item.sectionCount)
+            setCustomButtonEnabled(up, canUp, palette)
+            setCustomButtonEnabled(down, canDown, palette)
+        end
     end
 
     -- Compute geometry and semantic anchors without creating any off-screen controls.
@@ -912,33 +1075,51 @@ local function showCustomAssignmentManager()
             TP.VirtualList.AddRow(rows, item, key, y, height)
         end
 
-        for _, option in ipairs(getAssignmentTrialOptions()) do
-            local trialKey = option.key
-            local mechanics = TP.GetCustomMechanics(trialKey)
-            if #mechanics > 0 then
-                addRow({kind = "heading", text = tostring(option.label) .. "  ·  " .. tostring(#mechanics)},
-                    "organize-trial:" .. tostring(trialKey), 20)
-                y = y + 24
+        local canAdd = filter ~= nil
+        edit:SetHidden(not canAdd)
+        edit.background:SetHidden(not canAdd)
+        addButton:SetHidden(not canAdd)
+        footerHint:SetHidden(canAdd)
+        hint:SetHidden(false)
+        trialButton.label:SetText((filter and TP.GetCustomTrialName(filter) or "All trials & Non-Trials") .. "  v")
 
-                for index, mechanic in ipairs(mechanics) do
-                    local entryKey = trialKey .. "\31" .. tostring(mechanic.id)
-                    addRow({kind = "assignment", mechanic = mechanic, trialKey = trialKey,
-                        entryKey = entryKey, index = index, groupCount = #mechanics},
-                        "organize-check:" .. entryKey, 28)
-                    y = y + 31
-                    if manager.expandedEntryKey == entryKey then
-                        local assignments = ensureAssignmentTable(trialKey, mechanic)
-                        for slotIndex, assignment in ipairs(assignments) do
-                            addRow({kind = "position", mechanic = mechanic, trialKey = trialKey,
-                                slotIndex = slotIndex, assignment = assignment},
-                                "custom-position:" .. tostring(trialKey) .. ":" .. tostring(mechanic.id)
-                                    .. ":" .. tostring(slotIndex), 18)
-                            y = y + 18
-                        end
-                        y = y + 4
-                    end
+        local function appendAssignment(key, entry, index, count, sectionIndex, sectionCount)
+            local custom = entry.custom
+            local entryKey = key .. "\31" .. (custom and tostring(custom.id) or entry.id)
+            addRow({kind = "assignment", mechanic = custom, trialKey = key, title = entry.title,
+                entryKey = entryKey, index = index, groupCount = count, id = entry.id,
+                sectionIndex = sectionIndex, sectionCount = sectionCount,
+                groupName = entry.groupName, hidden = entry.hidden},
+                "organize-row:" .. key .. ":" .. entry.id, 28)
+            y = y + 29
+            if custom and manager.expandedEntryKey == entryKey then
+                for slotIndex, assignment in ipairs(ensureAssignmentTable(key, custom)) do
+                    addRow({kind = "position", mechanic = custom, trialKey = key,
+                        slotIndex = slotIndex, assignment = assignment, hidden = entry.hidden},
+                        "custom-position:" .. entryKey .. ":" .. slotIndex, 18)
+                    y = y + 18
                 end
-                y = y + 8
+                y = y + 4
+            end
+        end
+        for _, option in ipairs(options) do
+            local key = option.key
+            if not filter or filter == key then
+                if not filter then
+                    if y > 0 then y = y + 8 end
+                    addRow({kind = "heading", text = option.label}, "organize-trial:" .. key, 30)
+                    y = y + 34
+                end
+                local groups = ui:OrganizerGroups(key)
+                for i, group in ipairs(groups) do
+                    addRow({kind = "section", text = group.name .. "  (" .. #group .. ")", count = #group,
+                        hidden = group.hideTitle, isCustom = group.isCustom, groupName = group.name,
+                        trialKey = key, index = i, groupCount = #groups},
+                        headingKey(key, group.name), 28)
+                    y = y + 32
+                    for j, entry in ipairs(group) do appendAssignment(key, entry, j, #group, i, #groups) end
+                    y = y + 5
+                end
             end
         end
         if #rows == 0 then
@@ -949,7 +1130,7 @@ local function showCustomAssignmentManager()
             y = 58
         end
         manager.virtualList:SetLayout(rows, CHILD_WINDOW_CONTENT_WIDTH,
-            math.max(CHILD_WINDOW_LIST_HEIGHT, y + 8), scrollState, bindRow)
+            math.max(listHeight, y + 8), scrollState, bindRow)
         updateSelectionUI()
     end
 
@@ -970,7 +1151,7 @@ local function showCustomAssignmentManager()
         if mouseButton == MOUSE_BUTTON_INDEX_LEFT and upInside then deleteSelected() end
     end)
     manager.refresh = function()
-        refreshEntries(capture_list(manager))
+        if not manager:IsHidden() then refreshEntries(capture_list(manager)) end
     end
     manager.closeButton:SetHandler("OnMouseUp", function(_, mouseButton, upInside)
         if mouseButton == MOUSE_BUTTON_INDEX_LEFT and upInside then hideChildWindow(manager) end

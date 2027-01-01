@@ -9,6 +9,7 @@ TP.author = "@AlexMoin"
 
 TP.ZONE_IDS = {
     HEL_RA_CITADEL = 636,
+    SANCTUM_OPHIDIA = 639,
     MAW_OF_LORKHAJ = 725,
     HALLS_OF_FABRICATION = 975,
     ASYLUM_SANCTORIUM = 1000,
@@ -20,12 +21,16 @@ TP.ZONE_IDS = {
     SANITYS_EDGE = 1427,
     LUCENT_CITADEL = 1478,
     OSSEIN_CAGE = 1548,
+    OPULENT_ORDEAL = 1565,
 }
 
 TP.MECHANIC_KEYS = {
-    HOF_LAST_BOSS = "Last Boss",
-    KNOT_HM = "Knot(HM)",
-    KNOT_TIGHT_GRIP = "Knot(Tight Grip)",
+    HOF_LAST_BOSS = "assembly_general_execute",
+    KNOT_HM = "arcane_knot_order_hm",
+    KNOT_TIGHT_GRIP = "arcane_knot_order_tight_grip",
+    DREADSAIL_INTERRUPTS_HM = "lylanar_turlassil_domes_interrupts_hm",
+    LOKKESTIIZ_POSITIONS_HM = "lokkestiiz_positions_hm",
+    YOLNAHKRIIN_HEAD_WING_HM = "yolnahkriin_head_wing_hm",
 }
 
 TP.ASSIGNMENT_STRATEGIES = {
@@ -34,9 +39,11 @@ TP.ASSIGNMENT_STRATEGIES = {
     ROLE_SLOTS = "role_slots",
 }
 
-local function mechanic(key, positions, options)
+local function mechanic(key, displayName, legacyKeys, positions, options)
     local definition = {
         key = key,
+        displayName = displayName,
+        legacyKeys = legacyKeys,
         positions = positions,
     }
 
@@ -67,7 +74,7 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.HEL_RA_CITADEL,
         mechanics = {
 
-            mechanic("2Groups", {
+            mechanic("rokdun_kai_groups", "2 Groups", {"2Groups"}, {
                 "Upstairs", "Upstairs", "Upstairs", "Upstairs",
                 "Downstairs", "Downstairs", "Downstairs", "Downstairs",
             }),
@@ -76,17 +83,24 @@ TP.TRIALS = {
 
 
     {
+        id = "sanctum_ophidia",
+        name = "Sanctum Ophidia",
+        zoneId = TP.ZONE_IDS.SANCTUM_OPHIDIA,
+        mechanics = {},
+    },
+
+    {
         id = "maw_of_lorkhaj",
         name = "Maw of Lorkhaj",
         zoneId = TP.ZONE_IDS.MAW_OF_LORKHAJ,
         mechanics = {
 
-            mechanic("2Groups", {
+            mechanic("vashai_skinrai_groups", "2 Groups", {"2Groups"}, {
                 "Exit", "Exit", "Exit", "Exit",
                 "Entrance", "Entrance", "Entrance", "Entrance",
             }),
 
-            mechanic("Runner", {"R.Left", "R.Middle", "R.Right"}),
+            mechanic("rakkhat_runners", "Runners", {"Runner"}, {"R.Left", "R.Middle", "R.Right"}),
         },
     },
 
@@ -97,18 +111,17 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.HALLS_OF_FABRICATION,
         mechanics = {
 
-            mechanic("Portals", {"N", "S", "W", "E"}),
+            mechanic("pinnacle_factotum_portals", "Portals", {"Portals"}, {"N", "S", "W", "E"}),
 
-            mechanic("2Groups", {
+            mechanic("refabrication_committee_groups", "2 Groups", {"2Groups"}, {
                 "Left", "Left", "Left", "Left",
                 "Right", "Right", "Right", "Right",
             }),
 
-            mechanic(TP.MECHANIC_KEYS.HOF_LAST_BOSS, {
+            mechanic(TP.MECHANIC_KEYS.HOF_LAST_BOSS, "Execute", {"Last Boss"}, {
                 "Orange 1", "Orange 2", "Red 1", "Red 2",
                 "N", "N", "W", "W", "E", "E", "S", "S",
             }, {
-                displayName = "Execute",
                 description = "Orange 1/2 = healers; Red 1/2 = tanks; two DPS per compass direction.",
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.HOF_LAST_BOSS,
@@ -130,9 +143,9 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.ASYLUM_SANCTORIUM,
         mechanics = {
 
-            mechanic("Positions", {"1", "2", "3", "4", "5", "6", "7", "8"}),
+            mechanic("saint_olms_positions", "Positions", {"Positions"}, {"1", "2", "3", "4", "5", "6", "7", "8"}),
 
-            mechanic("Kite(H-H)", {"Front Kite", "Back Kite"}, {
+            mechanic("saint_olms_kite_hh", "Kite (H-H)", {"Kite(H-H)"}, {"Front Kite", "Back Kite"}, {
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.ROLE_SLOTS,
                     {"healer"},
@@ -140,7 +153,7 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Kite(H-T)", {"Front Kite", "Back Kite", "Group Healer"}, {
+            mechanic("saint_olms_kite_ht", "Kite (H-T)", {"Kite(H-T)"}, {"Front Kite", "Back Kite", "Group Healer"}, {
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.ROLE_SLOTS,
                     {"healer", "tank"},
@@ -157,9 +170,9 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.CLOUDREST,
         mechanics = {
 
-            mechanic("Portals", {"P1", "P1", "P2", "P2"}),
+            mechanic("cloudrest_portals", "Portals", {"Portals"}, {"P1", "P1", "P2", "P2"}),
 
-            mechanic("Orbs", {"Orbs"}),
+            mechanic("zmaja_orbs", "Orbs", {"Orbs"}, {"Orbs"}),
         },
     },
 
@@ -170,7 +183,7 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.SUNSPIRE,
         mechanics = {
 
-            mechanic("Tombs(D-D-D)", {"T1", "T2", "T3", "Healer"}, {
+            mechanic("lokkestiiz_tombs_ddd", "Tombs (D-D-D)", {"Tombs(D-D-D)"}, {"T1", "T2", "T3", "Healer"}, {
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.ROLE_SLOTS,
                     {"healer", "dps"},
@@ -178,7 +191,7 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Tombs(H-H-D)", {"T1", "T2", "T3"}, {
+            mechanic("lokkestiiz_tombs_hhd", "Tombs (H-H-D)", {"Tombs(H-H-D)"}, {"T1", "T2", "T3"}, {
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.ROLE_SLOTS,
                     {"healer", "dps"},
@@ -186,9 +199,9 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Tombs(HM)", {"T1A", "T1B", "T2A", "T2B", "T3A", "T3B"}),
+            mechanic("lokkestiiz_tombs_hm", "Tombs (HM)", {"Tombs(HM)"}, {"T1A", "T1B", "T2A", "T2B", "T3A", "T3B"}),
 
-            mechanic("Positions(HM)", {
+            mechanic(TP.MECHANIC_KEYS.LOKKESTIIZ_POSITIONS_HM, "Positions (HM)", {"Positions(HM)"}, {
                 "Orange 1", "Orange 2", "1", "2", "3", "4", "5", "6", "7", "8",
             }, {
                 assignment = roleAssignment(
@@ -198,7 +211,7 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Head&Wing(HM)", {
+            mechanic(TP.MECHANIC_KEYS.YOLNAHKRIIN_HEAD_WING_HM, "Head & Wing (HM)", {"Head&Wing(HM)"}, {
                 "Head", "Head", "Head", "Head", "Head",
                 "Wing", "Wing", "Wing", "Wing", "Wing",
             }, {
@@ -209,7 +222,7 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Portals", {"P.Left", "P.Middle", "P.Right"}),
+            mechanic("nahviintaas_portals", "Portals", {"Portals"}, {"P.Left", "P.Middle", "P.Right"}),
         },
     },
 
@@ -220,13 +233,13 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.KYNES_AEGIS,
         mechanics = {
 
-            mechanic("Positions", {"1", "2", "3", "4", "5", "6", "7", "8"}),
+            mechanic("captain_vrol_positions", "Positions", {"Positions"}, {"1", "2", "3", "4", "5", "6", "7", "8"}),
 
-            mechanic("Boat", {"Boat"}),
+            mechanic("captain_vrol_boat", "Boat", {"Boat"}, {"Boat"}),
 
-            mechanic("Conga", {"1", "2", "3", "4", "5"}),
+            mechanic("lord_falgravn_conga", "Conga", {"Conga"}, {"1", "2", "3", "4", "5"}),
 
-            mechanic("Stack(HM)", {"1", "1", "2", "2", "3", "3", "4", "4"}),
+            mechanic("lord_falgravn_stacks_hm", "Stacks (HM)", {"Stack(HM)"}, {"1", "1", "2", "2", "3", "3", "4", "4"}),
         },
     },
 
@@ -237,9 +250,9 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.ROCKGROVE,
         mechanics = {
 
-            mechanic("Kite", {"Kite"}),
+            mechanic("oaxiltso_kite", "Kite", {"Kite"}, {"Kite"}),
 
-            mechanic("Portals(HM)", {
+            mechanic("bahsei_portals_hm", "Portals (HM)", {"Portals(HM)"}, {
                 "Group 1", "Group 1", "Group 1",
                 "Group 2", "Group 2", "Group 2",
             }, {
@@ -259,9 +272,9 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.DREADSAIL_REEF,
         mechanics = {
 
-            mechanic("Interrupts", {"Exit.R & Swap", "Exit.L & Swap", "Entrance.R", "Entrance.L"}),
+            mechanic("lylanar_turlassil_interrupts", "Interrupts", {"Interrupts"}, {"Exit.R & Swap", "Exit.L & Swap", "Entrance.R", "Entrance.L"}),
 
-            mechanic("Interrupts(HM)", {
+            mechanic(TP.MECHANIC_KEYS.DREADSAIL_INTERRUPTS_HM, "Domes & Interrupts (HM)", {"Interrupts(HM)"}, {
                 "Dome: Exit.R", "Dome: Exit.L", "Dome: Entrance.R", "Dome: Entrance.L",
                 "Interrupt: Exit.R", "Interrupt: Exit.L", "Interrupt: Entrance.R", "Interrupt: Entrance.L",
             }, {
@@ -271,13 +284,13 @@ TP.TRIALS = {
                 },
             }),
 
-            mechanic("Reefs", {"1+2-5-8", "3-6-9", "4-7-10"}),
+            mechanic("reef_guardian_reefs", "Reefs", {"Reefs"}, {"1+2-5-8", "3-6-9", "4-7-10"}),
 
-            mechanic("Reefs(Backup)", {
+            mechanic("reef_guardian_reefs_backup", "Reefs + Backup", {"Reefs(Backup)"}, {
                 "1+2-5-8", "1+2-5-8", "3-6-9", "3-6-9", "4-7-10", "4-7-10",
             }),
 
-            mechanic("Bridges", {"B1", "B1", "B2", "B2", "B3", "B3"}),
+            mechanic("tideborn_taleria_bridges", "Bridges", {"Bridges"}, {"B1", "B1", "B2", "B2", "B3", "B3"}),
         },
     },
 
@@ -288,14 +301,14 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.SANITYS_EDGE,
         mechanics = {
 
-            mechanic("Portals", {"P1", "P1", "P1", "P1", "P2", "P2", "P2", "P2"}),
+            mechanic("yaseyla_portals", "Portals", {"Portals"}, {"P1", "P1", "P1", "P1", "P2", "P2", "P2", "P2"}),
 
-            mechanic("2Groups", {
+            mechanic("sanitys_edge_groups", "2 Groups", {"2Groups"}, {
                 "Left", "Left", "Left", "Left",
                 "Right", "Right", "Right", "Right",
             }),
 
-            mechanic("Ansuul Portal", {"+Portal", "+Portal", "+Portal"}),
+            mechanic("ansuul_portal", "Portal", {"Ansuul Portal"}, {"+Portal", "+Portal", "+Portal"}),
         },
     },
 
@@ -306,11 +319,11 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.LUCENT_CITADEL,
         mechanics = {
 
-            mechanic("2Groups", {"Dark", "Dark", "Dark", "Dark", "Light", "Light", "Light", "Light"}),
+            mechanic("ryelaz_zilyesset_groups", "2 Groups", {"2Groups"}, {"Dark", "Dark", "Dark", "Dark", "Light", "Light", "Light", "Light"}),
 
-            mechanic("Mirrors", {"N", "S", "E", "W", "NE", "SE", "SW", "NW"}),
+            mechanic("orphic_shattered_shard_mirrors", "Mirrors", {"Mirrors"}, {"N", "S", "E", "W", "NE", "SE", "SW", "NW"}),
 
-            mechanic(TP.MECHANIC_KEYS.KNOT_HM, {
+            mechanic(TP.MECHANIC_KEYS.KNOT_HM, "Order (HM)", {"Knot(HM)", "Knot (THHT)"}, {
                 "1", "2", "3", "4", "5", "6",
                 "7", "8", "9", "10", "11", "12",
             }, {
@@ -325,10 +338,9 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic(TP.MECHANIC_KEYS.KNOT_TIGHT_GRIP, {
+            mechanic(TP.MECHANIC_KEYS.KNOT_TIGHT_GRIP, "Order (Tight Grip)", {"Knot(Tight Grip)", "Knot (tight grip)"}, {
                 "1", "2", "3", "4", "5", "6",
             }, {
-                legacyKey = "Knot (tight grip)",
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.KNOT,
                     {"tank", "healer", "dps"},
@@ -340,7 +352,7 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("Xoryn(HM)", {
+            mechanic("xoryn_positions_hm", "Positions (HM)", {"Xoryn(HM)"}, {
                 "Orange1", "Orange2", "1", "2", "3",
                 "4", "5", "6", "7", "8",
             }, {
@@ -363,7 +375,7 @@ TP.TRIALS = {
         zoneId = TP.ZONE_IDS.OSSEIN_CAGE,
         mechanics = {
 
-            mechanic("Portal", {"+P", "+P", "+P", "+P", "Healer"}, {
+            mechanic("shapers_of_flesh_portal", "Portal", {"Portal"}, {"+P", "+P", "+P", "+P", "Healer"}, {
                 assignment = roleAssignment(
                     TP.ASSIGNMENT_STRATEGIES.ROLE_SLOTS,
                     {"healer", "dps"},
@@ -371,16 +383,25 @@ TP.TRIALS = {
                 ),
             }),
 
-            mechanic("2Groups", {
+            mechanic("ossein_cage_groups", "2 Groups", {"2Groups"}, {
                 "Left", "Left", "Left", "Left",
                 "Right", "Right", "Right", "Right",
             }),
         },
     },
+
+    {
+        id = "opulent_ordeal",
+        name = "Opulent Ordeal",
+        zoneId = TP.ZONE_IDS.OPULENT_ORDEAL,
+        mechanics = {},
+    },
+
 }
 
 TP.TRIALS_BY_ZONE_ID = {}
 TP.TRIALS_BY_ID = {}
+local stableMechanicKeys = {}
 
 for trialIndex, trial in ipairs(TP.TRIALS) do
     assert(type(trial.id) == "string" and trial.id ~= "", "Trial requires a stable id.")
@@ -388,18 +409,27 @@ for trialIndex, trial in ipairs(TP.TRIALS) do
     assert(type(trial.zoneId) == "number", "Trial " .. trial.id .. " requires a numeric zoneId.")
     assert(not TP.TRIALS_BY_ZONE_ID[trial.zoneId], "Duplicate trial Zone ID: " .. trial.zoneId)
     assert(not TP.TRIALS_BY_ID[trial.id], "Duplicate trial id: " .. trial.id)
-    assert(type(trial.mechanics) == "table" and #trial.mechanics > 0,
-        "Trial " .. trial.id .. " must define at least one mechanic.")
+    -- A supported trial can start with custom assignments only.
+    assert(type(trial.mechanics) == "table",
+        "Trial " .. trial.id .. " requires a mechanics table.")
 
     trial.index = trialIndex
     trial.mechanicOrder = {}
     trial.mechanicsByKey = {}
+    local legacyMechanicKeys = {}
 
     for mechanicIndex, definition in ipairs(trial.mechanics) do
-        assert(type(definition.key) == "string" and definition.key ~= "",
-            "Mechanic in " .. trial.id .. " requires a key.")
-        assert(not trial.mechanicsByKey[definition.key],
-            "Duplicate mechanic key " .. definition.key .. " in " .. trial.id .. ".")
+        assert(type(definition.key) == "string" and definition.key:match("^[a-z][a-z0-9_]*$"),
+            "Mechanic in " .. trial.id .. " requires a stable identifier.")
+        assert(not stableMechanicKeys[definition.key], "Duplicate mechanic ID: " .. definition.key .. ".")
+        stableMechanicKeys[definition.key] = true
+        assert(type(definition.displayName) == "string" and definition.displayName ~= "",
+            "Mechanic " .. definition.key .. " requires a display name.")
+        for _, legacyKey in ipairs(definition.legacyKeys) do
+            assert(type(legacyKey) == "string" and legacyKey ~= "" and legacyKey ~= definition.key
+                and not legacyMechanicKeys[legacyKey], "Duplicate or invalid legacy mechanic key: " .. tostring(legacyKey))
+            legacyMechanicKeys[legacyKey] = true
+        end
         assert(type(definition.positions) == "table" and #definition.positions > 0,
             "Mechanic " .. definition.key .. " in " .. trial.id .. " requires positions.")
         for positionIndex, positionLabel in ipairs(definition.positions) do

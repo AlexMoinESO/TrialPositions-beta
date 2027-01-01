@@ -118,7 +118,7 @@ local function ensureTables()
     for trialKey, mechanics in pairs(TP.SV.customMechanics) do
         local group = savedVariables.customAssignments[trialKey]
         for _, mechanic in ipairs(mechanics) do
-            mechanic.boss = nil
+            if type(mechanic.boss) ~= "string" then mechanic.boss = nil end
 
             local title = type(mechanic.title) == "string" and TP.TrimText(mechanic.title, 64) or ""
             mechanic.title = title ~= "" and title or "Recovered Assignment"
@@ -325,6 +325,7 @@ function TP.DeleteCustomAssignmentToTrash(trialKey, mechanicId)
         mechanic = copyTable(mechanic),
         assignments = copyTable(savedAssignments or {}),
         deletedAt = GetTimeStamp(),
+        layout = TP.TakeCustomAssignmentLayout(trialKey, mechanicId),
     }
 
     table.insert(TP.SV.customAssignmentTrash, 1, entry)
@@ -405,6 +406,12 @@ local function restoreCustomAssignmentFromTrash(index, deferNormalization)
         TP.SV.customAssignments[entry.trialKey][mechanic.id] = copyTable(entry.assignments)
     end
 
+    local layout = entry.layout
+    -- Old Bin entries used the original ID's layout preferences in place.
+    if type(layout) ~= "table" and mechanic.id ~= entry.mechanic.id then
+        layout = {heading = TP.GetTrashAssignmentHeading(entry)}
+    end
+    TP.RestoreCustomAssignmentLayout(entry.trialKey, mechanic.id, layout)
     table.remove(TP.SV.customAssignmentTrash, index)
 
     if not deferNormalization then
@@ -836,7 +843,8 @@ local function remapSavedCustomAssignmentsForPositionOrder(trialKey, mechanic, n
 end
 
 local function migrateLegacyCustomTrials()
-    if TP.SV.legacyCustomTrialsMigrated then return end
+    -- Retained legacy trials may become supported when the trial catalog expands.
+    if TP.SV.legacyCustomTrialsMigrated and #TP.SV.customTrials == 0 then return end
     local remaining = {}
     for _, trial in ipairs(TP.SV.customTrials or {}) do
         local zoneId, trialId

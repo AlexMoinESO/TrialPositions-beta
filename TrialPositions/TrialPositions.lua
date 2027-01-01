@@ -2,7 +2,7 @@
 TrialPositions = TrialPositions or {}
 local TP = TrialPositions
 
-local RELEASE_VERSION = "2.5.1 Beta"
+local RELEASE_VERSION = "2.6.0 Beta"
 local DISPLAY_VERSION = RELEASE_VERSION:gsub("^(%d+%.%d+)%.0(.*)$", "%1%2")
 local BUILD_CHANNEL = "Stable"
 if RELEASE_VERSION:match(" Beta$") then
@@ -58,6 +58,7 @@ local REQUIRED_ADDON_FUNCTIONS = {
     "AssignHoFAssignments",
     "AssignRoleAssignedMechanic",
     "GetMechanicPositions",
+    "MigrateBuiltInAssignments",
     "AssignToPositions",
     "InitializeCustomAssignments",
     "InitializeSettings",
@@ -114,6 +115,7 @@ local function onAddonLoaded(event, addonName)
         customTrials = {},
         customMechanics = {},
         customAssignments = {},
+        assignmentLists = {},
         customAssignmentTrash = {},
         nextCustomMechanicId = 1,
         assignmentLayoutVersion = 1,
@@ -155,61 +157,7 @@ local function onAddonLoaded(event, addonName)
     if type(TP.SV.savedAssignments) ~= "table" then TP.SV.savedAssignments = {} end
     TP.savedAssignments = TP.SV.savedAssignments
 
-    local lucentAssignments = TP.savedAssignments[TP.ZONE_IDS.LUCENT_CITADEL]
-    if type(lucentAssignments) == "table" then
-        local legacyKnotHM = lucentAssignments["Knot (THHT)"]
-        if type(lucentAssignments[TP.MECHANIC_KEYS.KNOT_HM]) ~= "table"
-            and type(legacyKnotHM) == "table" then
-            lucentAssignments[TP.MECHANIC_KEYS.KNOT_HM] = legacyKnotHM
-        end
-        lucentAssignments["Knot (THHT)"] = nil
-        lucentAssignments["Knot (TTHH)"] = nil
-    end
-
-    local sunspireAssignments = TP.savedAssignments[TP.ZONE_IDS.SUNSPIRE]
-    if type(sunspireAssignments) == "table" then
-        sunspireAssignments["Head&Wing"] = nil
-    end
-
-    local assignmentLayoutVersion = tonumber(TP.SV.assignmentLayoutVersion) or 1
-    if assignmentLayoutVersion < 2 then
-        local dreadsailAssignments = TP.savedAssignments[TP.ZONE_IDS.DREADSAIL_REEF]
-        local interruptAssignments = type(dreadsailAssignments) == "table"
-            and dreadsailAssignments["Interrupts(HM)"] or nil
-        if type(interruptAssignments) == "table" then
-            for slotIndex = 1, 4 do
-                interruptAssignments[slotIndex], interruptAssignments[slotIndex + 4] =
-                    interruptAssignments[slotIndex + 4], interruptAssignments[slotIndex]
-            end
-        end
-    end
-    if assignmentLayoutVersion < 3 then
-        local positions = type(sunspireAssignments) == "table" and sunspireAssignments["Positions(HM)"]
-        if type(positions) == "table" then
-            -- Keep numbered DPS assignments and locks when prepending the two healers.
-            for i = 8, 1, -1 do
-                positions[i + 2] = positions[i]
-            end
-            positions[1], positions[2] = {}, {}
-            TP.NormalizeAssignmentRow(positions[1]).position = "Orange 1"
-            TP.NormalizeAssignmentRow(positions[2]).position = "Orange 2"
-        end
-    end
-    if assignmentLayoutVersion < 4 then
-        local rows = type(sunspireAssignments) == "table" and sunspireAssignments["Head&Wing(HM)"]
-        if type(rows) == "table" then
-            -- Shift Wing first so moving Head cannot overwrite the first Wing DPS.
-            for i = 8, 5, -1 do
-                rows[i + 2] = rows[i]
-            end
-            for i = 4, 1, -1 do
-                rows[i + 1] = rows[i]
-            end
-            rows[1] = TP.NormalizeAssignmentRow({position = "Head"})
-            rows[6] = TP.NormalizeAssignmentRow({position = "Wing"})
-        end
-        TP.SV.assignmentLayoutVersion = 4
-    end
+    TP.MigrateBuiltInAssignments(TP.SV)
 
     TP.SV.savedAssignments = TP.savedAssignments
     TP.freeAssignments = nil

@@ -305,12 +305,6 @@ function UI:PopulateMechanicList()
         self.managementPalette = self:GetPalette()
     else
         self:BuildTrialRows()
-        if key then
-            local start_y = self.contentHeight - 40
-            local standalone = key == TP.NON_TRIALS_KEY
-            local final_y = self:AppendCustomRows(key, start_y, standalone, standalone)
-            self.contentHeight = self.contentHeight + math.max(0, final_y - start_y + 10)
-        end
     end
     self:ApplyAdaptivePanelWidth()
     self:ApplyOpacity()
@@ -517,22 +511,13 @@ function UI:BuildTrialRows()
         or TP.GetTrialDisplayName(currentZoneId)
     local wm = WINDOW_MANAGER
     local p = self:GetPalette()
-    local offsetY = 0
-
-    offsetY = offsetY + 10
-
-    local vetLabel = self:AcquireListControl(self.container, CT_LABEL, "builtInSectionHeading")
-    TP.SetListFont(vetLabel, getThemedFont("MEDIUM_FONT", 14))
-    vetLabel:SetText("ASSIGNMENTS")
-    vetLabel:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
-    vetLabel:SetAnchor(TOPLEFT, self.container, TOPLEFT, 0, offsetY)
-    vetLabel:SetColor(unpack(p.section))
-    table.insert(self.buttons, vetLabel)
-    offsetY = offsetY + 21
+    local offsetY = 10
+    local items = self:AssignmentList(self.myAssignmentsTrialKey)
+    local clearInHeading = items[1] and items[1].heading ~= nil
 
     local clearAssignmentsButton = self:AcquireListControl(self.container, CT_BUTTON, "builtInClearButton")
     clearAssignmentsButton:SetDimensions(66, 22)
-    clearAssignmentsButton:SetAnchor(TOPRIGHT, self.container, TOPRIGHT, -4, offsetY - 18)
+    clearAssignmentsButton:SetAnchor(TOPRIGHT, self.container, TOPRIGHT, -4, offsetY + 3)
     clearAssignmentsButton:SetClickSound("Click")
 
     local clearAssignmentsLabel = clearAssignmentsButton.tpClearLabel
@@ -566,12 +551,12 @@ function UI:BuildTrialRows()
     binding.self = self
 
     table.insert(self.buttons, clearAssignmentsButton)
+    if not clearInHeading then offsetY = offsetY + 24 end
 
-    local mechOrder = isNonTrialsSelected and {} or (TP.GetMechanicOrder(currentZoneId) or {})
     local savedZone = not isNonTrialsSelected
         and ((TP.savedAssignments and TP.savedAssignments[currentZoneId]) or {}) or {}
 
-    for index, mechName in ipairs(mechOrder) do
+    local function drawBuiltin(mechName, offsetY)
         local mechanicDefinition = TP.GetMechanicDefinition(currentZoneId, mechName)
         local mechanicDisplayName = mechanicDefinition and mechanicDefinition.displayName or mechName
         local btn = self:AcquireListControl(self.container, CT_BUTTON, "builtInMechanicRow")
@@ -715,7 +700,11 @@ function UI:BuildTrialRows()
 
         end
 
+        return offsetY
     end
+
+    offsetY = self:AppendCustomRows(self.myAssignmentsTrialKey, offsetY,
+        isNonTrialsSelected, isNonTrialsSelected, drawBuiltin, items, clearInHeading)
 
     local sepBottom = self:AcquireListControl(self.window, CT_TEXTURE, "builtInFooterDivider")
     sepBottom:SetColor(unpack(p.zoneText))

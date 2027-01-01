@@ -72,6 +72,7 @@ function VirtualList:ReleaseRow(index)
             if control.tpVirtualPressed then control.tpVirtualCancelledPress = true end
             control.tpVirtualPressed = nil
             control.tpDialogAction = nil
+            control.tpDialogContextAction = nil
             control.tpAppearanceAction = nil
             if control.tpDialogHandlers or control.tpAppearanceHandlers then
                 control:SetHandler("OnMouseUp", control.tpVirtualMouseUp)
@@ -117,7 +118,7 @@ function VirtualList:RefreshVisible()
     if self.rebuilding or self.window:IsHidden() or not self.bind then return end
     local _, offset = self.surface.scrollArea:GetScrollOffsets()
     offset = math.max(0, tonumber(offset) or 0)
-    -- A floating context menu cannot track a scrolling or recycled anchor.
+    -- Close menus before their anchor can scroll out of view or be recycled.
     if offset ~= self.offset and TP.UI.themedMenuParent == self.window then
         TP.UI:HideThemedMenuForParent(self.window)
     end

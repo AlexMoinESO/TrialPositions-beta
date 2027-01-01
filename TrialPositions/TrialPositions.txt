@@ -1,8 +1,8 @@
 ## Title: TrialPositions
 ## Author: @AlexMoin
 ## APIVersion: 101051
-## AddOnVersion: 23054
-## Version: 2.5.1 Beta
+## AddOnVersion: 23067
+## Version: 2.6.0 Beta 1
 ## IsLibrary: false
 ## Description: Create, customize and share Trial and non-Trial assignments with role-aware positions and reusable templates.
 ## SavedVariables: TrialPositions_SavedVars
@@ -29,6 +29,7 @@ data/ui/TrialPositions_UI_AssignmentRows.lua
 data/ui/TrialPositions_UI_AssignmentActions.lua
 data/ui/TrialPositions_UI_AssignmentDrag.lua
 data/ui/TrialPositions_UI_Navigation.lua
+data/ui/TrialPositions_UI_Categories.lua
 data/ui/TrialPositions_UI_Assignments.lua
 data/ui/TrialPositions_UI_Menus.lua
 

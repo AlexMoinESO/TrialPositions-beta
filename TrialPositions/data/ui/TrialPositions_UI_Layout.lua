@@ -168,6 +168,8 @@ function UI:ApplyAdaptivePanelWidth()
             if height and height > 0 then
                 if control.tpPanelWidthMode == "full" or control.tpPanelWidthMode == "divider" then
                     control:SetDimensions(contentWidth, height)
+                elseif control.tpPanelWidthMode == "headingWithClear" then
+                    control:SetDimensions(math.max(60, contentWidth - 80), height)
                 elseif control.tpPanelWidthMode == "innerLabel" then
                     control:SetDimensions(math.max(160, contentWidth - 16), height)
                 end
@@ -286,7 +288,7 @@ function UI:RestoreSemanticScrollState(scrollViewport, scrollArea, controls, scr
     end
 end
 
-local function mainListAnchors(self)
+function UI:AssignmentAnchors()
     if not self.customTitleList or #self.customTitleList.rows == 0 then return self.buttons or {} end
     local anchors = {}
     for _, control in ipairs(self.buttons or {}) do
@@ -297,11 +299,11 @@ local function mainListAnchors(self)
 end
 
 local function captureListScrollState(self)
-    return self:CaptureSemanticScrollState(self.scrollArea, mainListAnchors(self))
+    return self:CaptureSemanticScrollState(self.scrollArea, self:AssignmentAnchors())
 end
 
 local function restoreListScrollState(self, scrollState)
-    self:RestoreSemanticScrollState(self.scrollViewport, self.scrollArea, mainListAnchors(self), scrollState)
+    self:RestoreSemanticScrollState(self.scrollViewport, self.scrollArea, self:AssignmentAnchors(), scrollState)
 end
 
 function UI:SaveMyAssignmentsScrollPosition()
