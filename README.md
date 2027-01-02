@@ -7,7 +7,7 @@
 ![License](https://img.shields.io/badge/License-Non--Commercial-blue)
 ![Development](https://img.shields.io/badge/Development-AI--Assisted-purple)
 ![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%201-orange)
-![Status](https://img.shields.io/badge/Status-public%20Beta-orange)
+![Status](https://img.shields.io/badge/Status-Public%20Beta-orange)
 
 > [!WARNING]
 > This is a public pre-release of TrialPositions 2.6.0. In-game regression testing is still required. Bugs, unexpected behavior and compatibility issues may occur.
@@ -24,8 +24,7 @@ Version 2.6.0 introduces encounter-based assignment organization, expanded Trial
 
 ## What's New in 2.6.0 Beta 1
 
-<img width="271" height="747" alt="Screenshot 2027-01-02 103621" src="https://github.com/user-attachments/assets/e7a43d6c-5374-49bf-b8c5-8e7ccee1b766" />
-<img width="270" height="883" alt="Screenshot 2027-01-02 103923" src="https://github.com/user-attachments/assets/a3910824-55a6-44e9-876b-ff70942cab2a" />
+<img align="right" width="270" alt="TrialPositions Beta Preview" src="https://github.com/user-attachments/assets/a3910824-55a6-44e9-876b-ff70942cab2a" />
 
 - **Expanded Trial Support** — Added Sanctum Ophidia and Opulent Ordeal (Night Market) to Trial selectors, custom assignment workflows and zone detection. Both Trials are ready for custom assignments without predefined assignment templates.
 - **Encounter-Based Categories** — Built-in and custom assignments are grouped by boss or encounter. Assignments without a specific encounter appear under General.
@@ -38,6 +37,8 @@ Version 2.6.0 introduces encounter-based assignment organization, expanded Trial
 - **Internal Refactoring** — Lua modules have been reorganized by responsibility, with shared assignment operations and UI components extracted into dedicated modules.
 
 See the [Changelog](TrialPositions/Changelog.txt) for the complete list of changes, fixes and compatibility notes.
+
+<br clear="all" />
 
 ## Features
 
@@ -82,7 +83,7 @@ A customizable keybinding for toggling the main window is available in the ESO C
 | Item | Beta information |
 |---|---|
 | Version | 2.6.0 Beta 1 |
-| Release channel | public Beta |
+| Release channel | Public Beta |
 | Date | 2027-01-01 |
 | AddOnVersion | 23067 |
 | Manifest API target | 101051 |
@@ -134,7 +135,7 @@ Each published version is identified by its own Git tag and GitHub release.
 - **Stable releases:** `vX.Y.Z`
 - **Pre-releases:** `vX.Y.Z-beta.N`
 
-The latest stable version is available through the GitHub Releases section. public Beta builds are intended for testing and may be distributed separately.
+The latest stable version is available through the GitHub Releases section. Public Beta builds are intended for testing and may be distributed separately.
 
 For detailed information about new features, improvements, bug fixes and compatibility changes, see the [Changelog](TrialPositions/Changelog.txt).
 
