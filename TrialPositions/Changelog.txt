@@ -1,3 +1,58 @@
+[2.6.0 Beta 4] — Public Beta — 2027-01-02
+---------------------------------------
+
+ADDED
+
+- Added three built-in role-aware assignments to Opulent Ordeal under General:
+  Affinities - Standard (3 tanks, 1 healer, 8 DDs),
+  Affinities - Balanced (3 tanks, 2 healers, 7 DDs), and
+  Affinities - Safe (4 tanks, 1 healer, 7 DDs).
+- Each template has 12 positions in the supplied order, with three slots each
+  for Orange, Purple, Red and Neutral.
+
+CHANGED
+
+- Use Heading consistently for assignment grouping in Organize, the Custom
+  Assignment editor, Bin and assignment transfer messages.
+- Organize displays aligned Origin, Items, Visibility and Order columns.
+  Default and Custom headings and assignments have explicit origin labels;
+  custom headings use a theme-aware accent, and assignments remain indented.
+- Hide / Show applies to both headings and assignments. A hidden heading hides
+  every Default and Custom assignment in that group from Your Assignments.
+  Individual assignment visibility is retained when showing the heading again.
+- Assignments in hidden headings remain manageable in Organize and show
+  Heading hidden in the Visibility column.
+- Default and Custom assignments expand to preview their positions, required
+  roles and existing player assignments without running a new assignment.
+- Right-click custom headings or assignments for their existing menus.
+- Standardized the framed 22 x 22 selection checkbox across assignment
+  and design Organize, Bin and Export.
+- Heading and Copy Template menus identify both Default and Custom sources.
+
+TECHNICAL
+
+- Synchronized the Manage footer and Feedback version with the Beta 4 manifest.
+- Build the organizer's rows and custom selection entries in one traversal
+  of the selected trial(s). Refresh roster data only for a player preview.
+- Shared the read-only preview loop for Default and Custom assignments.
+- Reuse shared checkbox event handlers across pooled controls and remove
+  the obsolete section-gap branch.
+- Use the documented GetUIGlobalScale and GetTimeStamp APIs directly and
+  the native zo_callLater helper for the color picker restore delay.
+- Removed four unsupported BringToTop method probes; the existing native
+  draw tiers and layers continue to determine popup ordering.
+
+COMPATIBILITY
+
+- Existing hidden-heading preferences now hide the entire group. Individual
+  assignment visibility, layout order, SavedVariables and transfer formats
+  are unchanged. Existing custom assignments and stable IDs are retained.
+- All 14 trials and 42 built-in assignment templates are included.
+- Manifest AddOnVersion is 23077; API target remains 101051.
+- Supplied TPA checksum, Lua 5.1 syntax, assignment data, simulated organizer
+  behavior, checkbox selection and pooled list tests passed.
+  In-game testing is still required.
+
 [2.6.0 Beta 3] — Public Beta — 2027-01-02
 ---------------------------------------
 

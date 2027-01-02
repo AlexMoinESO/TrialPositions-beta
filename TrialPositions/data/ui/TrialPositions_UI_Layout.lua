@@ -113,7 +113,7 @@ function UI:ApplyAdaptivePanelWidth()
     maxPanelHeight = math.max(160, maxPanelHeight)
     local panelHeight = math.min(requestedPanelHeight, maxPanelHeight)
 
-    local scale = GetUIGlobalScale and GetUIGlobalScale() or 1
+    local scale = GetUIGlobalScale()
     local last = self.frameLayout
     if not last or last.width ~= panelWidth or last.height ~= panelHeight
         or last.content ~= contentHeight or last.inset ~= panelInset
@@ -462,6 +462,56 @@ function UI:CreateDialogButtonBase(parent, text, x, y, width, height, font, alig
     label:SetAlpha(1)
     label:SetHorizontalAlignment(alignment or TEXT_ALIGN_CENTER)
     label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    return button
+end
+
+local function styleDialogCheckbox(button, hovered)
+    local palette = button.tpCheckboxPalette
+    local selected = button.tpCheckboxSelected
+    local fill = hovered and palette.hoverRow or (selected and palette.activeRow or palette.row)
+    local edge = hovered and palette.hoverEdge or (selected and palette.activeEdge or palette.rowEdge)
+    local text = hovered and palette.hoverText or (selected and palette.activeText or palette.text)
+    button.bg:SetCenterColor(unpack(fill))
+    button.bg:SetEdgeColor(unpack(edge))
+    button.label:SetColor(unpack(text))
+end
+
+function UI:UpdateDialogCheckbox(button, selected, palette)
+    if not button then return end
+    button.tpCheckboxPalette = palette or self:GetPalette()
+    button.tpCheckboxSelected = selected == true
+    button.label:SetText(button.tpCheckboxSelected and "x" or "")
+    styleDialogCheckbox(button, false)
+end
+
+local function onDialogCheckboxEnter(control)
+    if not control.tpDisabled then styleDialogCheckbox(control, true) end
+end
+
+local function onDialogCheckboxExit(control)
+    styleDialogCheckbox(control, false)
+end
+
+local function onDialogCheckboxUp(control, mouseButton, upInside)
+    if mouseButton == MOUSE_BUTTON_INDEX_LEFT and upInside and not control.tpDisabled
+        and control.tpCheckboxAction then control.tpCheckboxAction(control) end
+end
+
+-- Identical 22 x 22 checkboxes across Assignments and Appearance dialogs.
+-- A check changes selection only, not the associated preview or row action.
+function UI:CreateDialogCheckbox(parent, x, y, rowHeight, selected, callback, pool, key, palette)
+    local size = 22
+    local button = self:CreateDialogButtonBase(parent, "", x + 5, y + (rowHeight - size) / 2,
+        size, size, TP.GetPlainThemedFont("ZoFontGame"), TEXT_ALIGN_CENTER, pool, key)
+    button:SetDrawLevel(2)
+    button.tpCheckboxAction = callback
+    if not button.tpCheckboxHandlers then
+        button.tpCheckboxHandlers = true
+        button:SetHandler("OnMouseEnter", onDialogCheckboxEnter)
+        button:SetHandler("OnMouseExit", onDialogCheckboxExit)
+        button:SetHandler("OnMouseUp", onDialogCheckboxUp)
+    end
+    self:UpdateDialogCheckbox(button, selected, palette)
     return button
 end
 

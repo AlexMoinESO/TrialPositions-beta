@@ -96,7 +96,6 @@ function UI:ShowAssignmentChatTooltip(anchorControl, palette)
     self.assignmentChatTooltipAnchor = anchorControl
     self.assignmentChatTooltipOpen = true
     tooltip:SetHidden(false)
-    if tooltip.BringToTop then tooltip:BringToTop() end
 end
 
 function UI:HideAssignmentChatAction()

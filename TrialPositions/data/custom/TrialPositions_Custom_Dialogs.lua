@@ -121,23 +121,27 @@ local function setCustomButtonEnabled(button, enabled, palette)
     end
     palette = palette or (TP.UI and TP.UI.GetPalette and TP.UI:GetPalette())
     if palette then
-        local edgeColor = palette.rowEdge
+        local fillColor, edgeColor = palette.row, palette.rowEdge
         local textColor = isEnabled and palette.text or (palette.zoneText or palette.section)
 
-        if isEnabled and button.tpTone == "danger" then
-            edgeColor = palette.clearText or palette.rowEdge
-            textColor = palette.clearText or palette.text
-        end
-        if button.tpQuiet then
-            if isEnabled and button.tpTone == "muted" then textColor = palette.section end
-            if isEnabled and button.tpTone == "active" then textColor = palette.activeText end
+        if isEnabled then
+            if button.tpTone == "danger" then
+                edgeColor = palette.clearText or palette.rowEdge
+                textColor = palette.clearText or palette.text
+            elseif button.tpTone == "active" then
+                fillColor, edgeColor, textColor = palette.activeRow, palette.activeEdge, palette.activeText
+            elseif button.tpTone == "heading" then
+                textColor = palette.zoneText
+            elseif button.tpQuiet and button.tpTone == "muted" then
+                textColor = palette.section
+            end
         end
         if button.bg then
             if button.tpQuiet then
                 button.bg:SetCenterColor(0, 0, 0, 0)
                 button.bg:SetEdgeColor(0, 0, 0, 0)
             else
-                button.bg:SetCenterColor(unpack(palette.row))
+                button.bg:SetCenterColor(unpack(fillColor))
                 button.bg:SetEdgeColor(unpack(edgeColor))
             end
         end
@@ -423,7 +427,7 @@ local function openMechanicEditor(trialKey, mechanic, initialCategory, returnWin
     end, UI, "editorTrialButton")
     table.insert(editor.controls, editor.trialButton)
     setCustomButtonEnabled(editor.trialButton, not editor.mechanicId, palette)
-    table.insert(editor.controls, createLabel(editor, "CATEGORY", 328, 48, 294, 22,
+    table.insert(editor.controls, createLabel(editor, "HEADING", 328, 48, 294, 22,
         "ZoFontGameSmall", palette.section, nil, UI, "editorCategoryLabel"))
     editor.categoryButton = createButton(editor, editor.category .. "  v", 328, 70, 294, 28, function()
         hideAssignmentTrialMenu(editor)
@@ -518,8 +522,8 @@ local function openMechanicEditor(trialKey, mechanic, initialCategory, returnWin
         for index = start, math.min(start + 7, #templates) do
             local template = templates[index]
             entries[#entries + 1] = {
-                label = template.category .. " / " .. template.title
-                    .. (template.builtin and " (Default)" or ""),
+                label = (template.builtin and "[Default] " or "[Custom] ")
+                    .. template.category .. " / " .. template.title,
                 callback = function()
                     local source = template.source
                     local roleSlots = template.builtin and source.assignment and source.assignment.roleSlots or nil
@@ -724,13 +728,13 @@ local function openMechanicEditor(trialKey, mechanic, initialCategory, returnWin
             UI.myAssignmentsTrialKey = targetTrialKey
             TP.SV.myAssignmentsTrialKey = targetTrialKey
         end
-        local prefs = TP.SV.assignmentLists and TP.SV.assignmentLists[targetTrialKey]
-        local hidden = prefs and prefs.hidden and prefs.hidden["c:" .. saved.id]
+        local hidden = TP.IsAssignmentHidden(targetTrialKey, "c:" .. saved.id)
         if hidden then
             UI.customLastMechanicId = nil
             UI.nonTrialsLastMechanicId = nil
             UI.assignmentsManuallyCollapsed = true
-            TP.NotifyWarning(nil, "Saved. Use Manage > Organize > Show to make this assignment visible.")
+            TP.lastCustomMechanicShown = nil
+            TP.NotifyWarning(nil, "Saved. Use Manage > Organize > Show on its heading or assignment to make it visible.")
         end
         UI:PopulateMechanicList()
         if not hidden then
@@ -785,9 +789,9 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
         and "The code is selected. Press Ctrl+C to copy it, then close this window."
         or "Imports are all-or-nothing. Older codes use General."
     if mode == "export" and limitedToLegacy then
-        instruction = "Too large with categories. Legacy code only. Export smaller batches to keep categories."
+        instruction = "Too large with headings. Legacy code only. Export smaller batches to keep headings."
     elseif mode == "export" and (exportText or ""):find("BUNDLE;3", 1, true) then
-        instruction = "Includes categories. Use Legacy code for older versions. Ctrl+C to copy."
+        instruction = "Includes headings. Use Legacy code for older versions. Ctrl+C to copy."
     end
     local instructionLabel = createLabel(transfer, instruction, CHILD_WINDOW_MARGIN, 46, CHILD_WINDOW_CONTENT_WIDTH, 20,
         "ZoFontGameSmall", palette.text, nil, TP.UI, "transferInstructionLabel")
@@ -806,7 +810,7 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
     local estimateInfo = createLabel(transfer,
         "Approx. " .. tostring(limits.estimatedAssignmentsMin) .. "–"
             .. tostring(limits.estimatedAssignmentsMax)
-            .. " typical custom assignments; capacity varies with positions and category names.",
+            .. " typical custom assignments; capacity varies with positions and heading names.",
         CHILD_WINDOW_MARGIN, 84, CHILD_WINDOW_CONTENT_WIDTH, 17,
         "ZoFontGameSmall", palette.section, nil, TP.UI, "transferEstimateInfoLabel")
     table.insert(transfer.controls, estimateInfo)
@@ -883,8 +887,8 @@ local function openTransferWindow(mode, exportText, trialKey, toggleSameMode, re
                     legacy = not legacy
                     edit:SetText(legacy and alternate or exportText)
                     instructionLabel:SetText(legacy and "Legacy code imports into General. Ctrl+C to copy."
-                        or "Includes categories. Use Legacy code for older versions. Ctrl+C to copy.")
-                    toggle.label:SetText(legacy and "With categories" or "Legacy code")
+                        or "Includes headings. Use Legacy code for older versions. Ctrl+C to copy.")
+                    toggle.label:SetText(legacy and "With headings" or "Legacy code")
                     updateTransferSizeLabel()
                     if edit.TakeFocus then edit:TakeFocus() end
                     if edit.SelectAll then edit:SelectAll() end

@@ -294,7 +294,7 @@ openThemeExportPicker = function()
     local function styleRow(item, record)
         local selected = picker.selected[item.key] == true
         local state = selected and "active" or "normal"
-        updateAppearanceButton(record[1].control, selected and "[x]" or "[ ]", state, false, palette)
+        TP.UI:UpdateDialogCheckbox(record[1].control, selected, palette)
         updateAppearanceButton(record[2].control, item.name, state, false, palette)
     end
     picker.refresh = function()
@@ -309,8 +309,8 @@ openThemeExportPicker = function()
     picker.virtualList:SetLayout(rows, 604, math.max(446, 8 + #rows * 32),
         {offset = 0, anchors = {}}, function(item, pool)
             local y = item.tpScrollAnchorY
-            local check = createAppearanceButton(picker.scrollChild, "[ ]", 0, y, 30, 28,
-                toggleSelection, nil, pool, "themeExportCheck")
+            local check = TP.UI:CreateDialogCheckbox(picker.scrollChild, 0, y, 28, picker.selected[item.key],
+                toggleSelection, pool, "themeExportCheck", palette)
             local select = createAppearanceButton(picker.scrollChild, "", 36, y, 568, 28,
                 toggleSelection, {alignment = TEXT_ALIGN_LEFT, labelInset = 10, rightInset = 8},
                 pool, "themeExportSelect")
@@ -529,18 +529,16 @@ openThemeOrganizer = function(mode)
             if isBin then contentHeight = math.max(THEME_MANAGER_LIST_HEIGHT, 16 + #entries * 36) end
             manager.virtualList:SetLayout(rows, 604, contentHeight, nil, function(item, pool)
                 local y, id = item.tpScrollAnchorY, item.id
-                local check = createAppearanceButton(manager.scrollChild, "[ ]", 0, y, 30, 28,
+                local check = TP.UI:CreateDialogCheckbox(manager.scrollChild, 0, y, 28, manager.selected[id],
                     function(control)
                         local key = control.themeEntryId
                         manager.selected[key] = not manager.selected[key] or nil
                         manager.deleteArmed = false
                         manager.refreshSelection()
-                    end, {font = TP.GetThemedFont("MEDIUM_FONT", 12)}, pool, "themeManagerCheck")
+                    end, pool, "themeManagerCheck", p)
                 check.themeEntryId = id
                 createAppearanceLabel(manager.scrollChild, item.name, 36, y, 446, 28,
                     TP.GetPlainThemedFont("ZoFontGame"), p.text, nil, pool, "themeManagerName")
-                updateAppearanceButton(check, manager.selected[id] and "[x]" or "[ ]",
-                    manager.selected[id] and "primary" or "normal", false, p)
                 if not isBin then
                     local up = createAppearanceButton(manager.scrollChild, "↑", 488, y, 36, 28,
                         function(control) manager.moveEntry(control.themeEntryId, -1) end,
@@ -557,8 +555,7 @@ openThemeOrganizer = function(mode)
                 for index, record in pairs(manager.virtualList.active) do
                     local item = manager.virtualList.rows[index]
                     local selected = manager.selected[item.id]
-                    updateAppearanceButton(record[1].control, selected and "[x]" or "[ ]",
-                        selected and "primary" or "normal", false, p)
+                    TP.UI:UpdateDialogCheckbox(record[1].control, selected, p)
                 end
                 local count = TP.CountSelected(displayEntries, manager.selected, function(entry) return tostring(entry.id) end)
                 updateAppearanceButton(manager.selectAllButton, "Select all", "normal",
@@ -707,7 +704,7 @@ openThemeOrganizer = function(mode)
                             removedActive = true
                         end
                         local copy = deepCopy(preset)
-                        copy.deletedAt = GetTimeStamp and GetTimeStamp() or 0
+                        copy.deletedAt = GetTimeStamp()
                         pushThemeTrash(copy)
                         table.remove(themes, index)
                         movedCount = movedCount + 1

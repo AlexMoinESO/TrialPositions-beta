@@ -1,8 +1,8 @@
 ## Title: TrialPositions
 ## Author: @AlexMoin
 ## APIVersion: 101051
-## AddOnVersion: 23072
-## Version: 2.6.0 Beta 3
+## AddOnVersion: 23077
+## Version: 2.6.0 Beta 4
 ## IsLibrary: false
 ## Description: Create, customize and share Trial and non-Trial assignments with role-aware positions and reusable templates.
 ## SavedVariables: TrialPositions_SavedVars

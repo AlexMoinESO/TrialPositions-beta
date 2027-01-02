@@ -280,7 +280,6 @@ function UI:ShowThemedMenu(anchorControl, entries, options)
     self.themedMenuParent = parentWindow
     self.themedMenuOpen = true
     menu:SetHidden(false)
-    if menu.BringToTop then menu:BringToTop() end
 end
 
 local ASSIGNMENT_PLAYER_MENU_WIDTH = 330
@@ -399,7 +398,6 @@ function UI:ShowPlayerAssignmentDropdown(anchorControl, _title, entries)
     self.playerAssignmentMenuAnchor = anchorControl
     self.playerAssignmentMenuOpen = true
     menu:SetHidden(false)
-    if menu.BringToTop then menu:BringToTop() end
 end
 
 local TRIAL_DROPDOWN_WIDTH = 304
@@ -609,5 +607,4 @@ function UI:ShowTrialDropdown(anchorControl)
     if not self:CanShowTransientPopup(self.window, true) then return end
     self.trialDropdownOpen = true
     dropdown:SetHidden(false)
-    if dropdown.BringToTop then dropdown:BringToTop() end
 end

@@ -460,7 +460,7 @@ local function onDesignCardMouseUp(control, mouseButton, upInside)
             end
             local previousTrashCount = #getThemeTrash()
             local copy = deepCopy(foundPreset)
-            copy.deletedAt = GetTimeStamp and GetTimeStamp() or 0
+            copy.deletedAt = GetTimeStamp()
             pushThemeTrash(copy)
             table.remove(saved.customThemes, foundIndex)
             TP.Themes:InvalidateCustomPaletteCache(themeId)

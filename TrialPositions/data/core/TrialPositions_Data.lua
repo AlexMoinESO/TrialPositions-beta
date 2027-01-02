@@ -364,7 +364,52 @@ TP.TRIALS = {
         id = "opulent_ordeal",
         name = "Opulent Ordeal",
         zoneId = TP.ZONE_IDS.OPULENT_ORDEAL,
-        mechanics = {},
+        mechanics = {
+            mechanic("opulent_ordeal_affinities_standard", "Affinities - Standard", {}, {
+                "Orange", "Orange", "Orange",
+                "Purple", "Purple", "Purple",
+                "Red", "Red", "Red",
+                "Neutral", "Neutral", "Neutral",
+            }, {
+                assignment = roleAssignment(
+                    {
+                        tank = {1, 4, 10},
+                        healer = {5},
+                        dps = {2, 3, 6, 7, 8, 9, 11, 12},
+                    }
+                ),
+            }),
+
+            mechanic("opulent_ordeal_affinities_balanced", "Affinities - Balanced", {}, {
+                "Orange", "Orange", "Orange",
+                "Purple", "Purple", "Purple",
+                "Red", "Red", "Red",
+                "Neutral", "Neutral", "Neutral",
+            }, {
+                assignment = roleAssignment(
+                    {
+                        tank = {1, 7, 10},
+                        healer = {4, 11},
+                        dps = {2, 3, 5, 6, 8, 9, 12},
+                    }
+                ),
+            }),
+
+            mechanic("opulent_ordeal_affinities_safe", "Affinities - Safe", {}, {
+                "Orange", "Orange", "Orange",
+                "Purple", "Purple", "Purple",
+                "Red", "Red", "Red",
+                "Neutral", "Neutral", "Neutral",
+            }, {
+                assignment = roleAssignment(
+                    {
+                        tank = {1, 4, 7, 10},
+                        healer = {11},
+                        dps = {2, 3, 5, 6, 8, 9, 12},
+                    }
+                ),
+            }),
+        },
     },
 
 }

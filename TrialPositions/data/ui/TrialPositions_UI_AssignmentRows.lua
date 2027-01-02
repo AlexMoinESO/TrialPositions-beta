@@ -26,7 +26,7 @@ function UI:UpdateAssignmentLabel(label, assignment, name, position, requiredRol
     if not forceColor and not changed and label.tpCurrentDesiredWidth
         and label.tpMeasuredText == label.tpFullAssignmentText
         and label.tpListFont == font and label.tpMeasureHeight == rowHeight
-        and label.tpMeasureScale == (GetUIGlobalScale and GetUIGlobalScale() or 1) then
+        and label.tpMeasureScale == GetUIGlobalScale() then
         return label.tpCurrentDesiredWidth, baseColor, false
     end
     local signalColor = (name == "@Missing" or isOffline or isDead)
@@ -117,7 +117,7 @@ function UI:RefreshAssignmentRows(kind, targetId, targetName, assignments)
         binding.baseColor = baseColor
     end
     local last = self.frameLayout
-    local scale = GetUIGlobalScale and GetUIGlobalScale() or 1
+    local scale = GetUIGlobalScale()
     local rootWidth = GuiRoot and GuiRoot.GetWidth and GuiRoot:GetWidth() or 1920
     local rootHeight = GuiRoot and GuiRoot.GetHeight and GuiRoot:GetHeight() or 1080
     if requiredWidth ~= self.assignmentRequiredLabelWidth or scale ~= last.scale

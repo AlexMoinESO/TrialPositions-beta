@@ -430,7 +430,6 @@ local function appendCustomAssignmentsSection(UI, trialKey, startY, showEmpty, i
         end)
     end
     for index, item in ipairs(items) do
-        if item.sectionGap then y = y + 10 end
         if item.heading then
             local heading = UI:AcquireListControl(UI.container, CT_LABEL, "assignmentBoss")
             heading:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 4, y + 3)

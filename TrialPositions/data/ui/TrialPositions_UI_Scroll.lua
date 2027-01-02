@@ -74,7 +74,8 @@ function VirtualList:ReleaseRow(index)
             control.tpDialogAction = nil
             control.tpDialogContextAction = nil
             control.tpAppearanceAction = nil
-            if control.tpDialogHandlers or control.tpAppearanceHandlers then
+            control.tpCheckboxAction = nil
+            if control.tpDialogHandlers or control.tpAppearanceHandlers or control.tpCheckboxHandlers then
                 control:SetHandler("OnMouseUp", control.tpVirtualMouseUp)
             else
                 control:SetHandler("OnMouseUp", nil)

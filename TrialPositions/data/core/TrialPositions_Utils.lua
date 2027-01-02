@@ -387,7 +387,7 @@ function TP.ConfigureAssignmentRowLabel(label, text, width, height, font)
     local baseWidth = tonumber(width) or ASSIGNMENT_ROW_BASE_WIDTH
     local rowHeight = tonumber(height) or 21
     text = tostring(text or "")
-    local scale = GetUIGlobalScale and GetUIGlobalScale() or 1
+    local scale = GetUIGlobalScale()
 
     -- Reuse text measurements only when all layout inputs still match.
     if font and label.tpListFont == font and label.tpFullAssignmentText == text

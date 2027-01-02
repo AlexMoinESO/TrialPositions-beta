@@ -99,7 +99,9 @@ local function build(key)
     end
     for _, g in ipairs(groups) do include(g.name) end
     groups = ordered
-    for _, g in ipairs(groups) do g.hideTitle = prefs.hiddenTitles[g.name] end
+    -- Retain the SavedVariables key used by older releases. A hidden heading
+    -- now hides its entire group without overwriting individual visibility.
+    for _, g in ipairs(groups) do g.hidden = prefs.hiddenTitles[g.name] == true end
     local items, natural = {}, {}
     local function register(id, title, builtin, custom)
         items[id] = {id = id, title = title, builtin = builtin, custom = custom}
@@ -136,7 +138,9 @@ local function build(key)
         local g = byName[target] or general
         g[#g + 1] = item
         item.groupName = g.name
-        item.hidden = prefs.hidden[id]
+        item.hidden = prefs.hidden[id] == true
+        item.headingHidden = g.hidden
+        item.effectiveHidden = item.hidden or item.headingHidden
     end
     for _, id in ipairs(prefs.order) do append(id) end
     for _, id in ipairs(natural) do append(id) end
@@ -208,7 +212,7 @@ local function editHeading(key, action, index, value)
         prefs.extra[#prefs.extra + 1] = name
         index = #groups + 1
     elseif g and action == "toggle" then
-        prefs.hiddenTitles[g.name] = not g.hideTitle or nil
+        prefs.hiddenTitles[g.name] = not g.hidden or nil
     elseif g and action == "delete" then
         -- Only user-created headings are removable; General and encounter definitions remain.
         if not g.isCustom or (value ~= nil and value ~= g.name) then return end
@@ -223,7 +227,7 @@ local function editHeading(key, action, index, value)
                 entry.layout = layout
             end
         end
-        -- Preserve the assignment IDs, slots, visibility and relative order.
+        -- Preserve assignment IDs, slots, individual visibility and relative order.
         for _, item in ipairs(g) do
             prefs.groups[item.id] = "General"
             general[#general + 1] = item
@@ -267,10 +271,15 @@ function TP.GetAssignmentCategory(key, id)
     local groups = build(key)
     for _, group in ipairs(groups) do
         for index, item in ipairs(group) do
-            if item.id == id then return group.name, index, item.hidden == true end
+            if item.id == id then return group.name, index, item.hidden, item.headingHidden end
         end
     end
     return "General"
+end
+
+function TP.IsAssignmentHidden(key, id)
+    local _, _, ownHidden, headingHidden = TP.GetAssignmentCategory(key, id)
+    return ownHidden == true or headingHidden == true
 end
 
 -- A resolver is scoped to one synchronous operation, never cached across edits.

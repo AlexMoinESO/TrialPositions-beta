@@ -2,7 +2,7 @@
 TrialPositions = TrialPositions or {}
 local TP = TrialPositions
 
-local RELEASE_VERSION = "2.6.0 Beta 3"
+local RELEASE_VERSION = "2.6.0 Beta 4"
 local DISPLAY_VERSION = RELEASE_VERSION:gsub("^(%d+%.%d+)%.0(.*)$", "%1%2")
 local BUILD_CHANNEL = "Stable"
 if RELEASE_VERSION:match(" Beta$") or RELEASE_VERSION:match(" Beta %d+$") then

@@ -147,7 +147,6 @@ local function setAppearanceWindowBelowNativeDialog(belowDialog)
     end
 end
 
-local colorPickerRestoreSerial = 0
 local COLOR_PICKER_RESTORE_DELAY_MS = 50
 
 local function openThemeColorPicker(colorKey)
@@ -178,9 +177,7 @@ local function openThemeColorPicker(colorKey)
             applyThemeColor(colorKey, selected[1], selected[2], selected[3], selected[4])
         end
 
-        colorPickerRestoreSerial = colorPickerRestoreSerial + 1
-        local updateId = "TrialPositions_ColorPickerRestore_" .. tostring(colorPickerRestoreSerial)
-        EVENT_MANAGER:RegisterForUpdate(updateId, COLOR_PICKER_RESTORE_DELAY_MS, function()
+        zo_callLater(function()
             setAppearanceWindowBelowNativeDialog(false)
             if not ui or ui.nativeModalChildWindow ~= window then return end
             if window and ui.childWindows and ui.childWindows[window] then
@@ -191,7 +188,7 @@ local function openThemeColorPicker(colorKey)
                 ui:UpdatePanelMouseInteractionForUIMode()
             end
             ui.nativeModalChildWindow = nil
-        end, true)
+        end, COLOR_PICKER_RESTORE_DELAY_MS)
     end
 
     COLOR_PICKER:Show(onColorPickerClosed,
