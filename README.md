@@ -188,10 +188,11 @@ See the full [LICENSE](TrialPositions/LICENSE.txt) for all permissions, restrict
 
 **Original author and creator:** @AlexMoin
 
-TrialPositions was inspired by:
+Special thanks and acknowledgements to:
 
-- **DDPositions** by @Konten — Trial-position assignment concepts and organization.
-- **[DebuffTracker](https://www.esoui.com/downloads/info4030.html)** by @SkullElf — Visual design, color palette and general UI presentation.
+- **@Blisk7** — Beta testing, valuable feedback and great ideas that help shape the development of TrialPositions.
+- **DDPositions** by **@Konten** — The original inspiration behind TrialPositions. Special thanks to Konten for his pioneering work on position assignments and his contributions to the ESO community.
+- **[DebuffTracker](https://www.esoui.com/downloads/info4030.html)** by **@SkullElf** — Inspiration for the visual design, color palette and overall UI presentation.
 
 ## Disclaimer
 
