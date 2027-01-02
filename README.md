@@ -24,6 +24,9 @@ Version 2.6.0 introduces encounter-based assignment organization, expanded Trial
 
 ## What's New in 2.6.0 Beta 1
 
+<img width="271" height="747" alt="Screenshot 2027-01-02 103621" src="https://github.com/user-attachments/assets/e7a43d6c-5374-49bf-b8c5-8e7ccee1b766" />
+<img width="270" height="883" alt="Screenshot 2027-01-02 103923" src="https://github.com/user-attachments/assets/a3910824-55a6-44e9-876b-ff70942cab2a" />
+
 - **Expanded Trial Support** — Added Sanctum Ophidia and Opulent Ordeal (Night Market) to Trial selectors, custom assignment workflows and zone detection. Both Trials are ready for custom assignments without predefined assignment templates.
 - **Encounter-Based Categories** — Built-in and custom assignments are grouped by boss or encounter. Assignments without a specific encounter appear under General.
 - **Custom Headings & Organization** — Use **Manage > Organize** to create custom headings, reorder categories and assignments, move assignments between categories, and control their visibility. The same organization options are available for Non-Trials.
