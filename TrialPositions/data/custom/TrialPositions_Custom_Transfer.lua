@@ -3,10 +3,10 @@
 TrialPositions = TrialPositions or {}
 local TP = TrialPositions
 assert(type(TP.Custom) == "table", "TrialPositions_Custom_Model.lua must load before Custom_Transfer.lua")
-local Custom = TP.Custom
-assert(type(Custom._NormalizeRequiredRole) == "function", "Custom role normalization dependency is missing")
-assert(type(Custom._EnsureTables) == "function", "Custom SavedVariables validator dependency is missing")
-assert(type(Custom._CreateMechanicId) == "function", "Custom mechanic ID allocator dependency is missing")
+local Model = TP.Custom.Model
+assert(type(Model.normalizeRequiredRole) == "function", "Custom role normalization dependency is missing")
+assert(type(Model.ensureTables) == "function", "Custom SavedVariables validator dependency is missing")
+assert(type(Model.allocate_mechanic_id) == "function", "Custom mechanic ID allocator dependency is missing")
 assert(type(TP.TrimText) == "function", "TrialPositions_Utils.lua must load before Custom_Transfer.lua")
 assert(type(TP.GetCustomTrialName) == "function", "Custom trial lookup dependency is missing")
 assert(type(TP.GetCustomTrialZoneId) == "function", "Custom trial key lookup dependency is missing")
@@ -19,7 +19,7 @@ assert(type(TP.NotifySuccess) == "function", "TrialPositions notification API is
 assert(type(TP.NotifyWarning) == "function", "TrialPositions notification API is missing")
 assert(type(TP.NotifyError) == "function", "TrialPositions notification API is missing")
 
-local normalizeRequiredRole = Custom._NormalizeRequiredRole
+local normalizeRequiredRole = Model.normalizeRequiredRole
 local NON_TRIALS_KEY = TP.NON_TRIALS_KEY
 local NON_TRIALS_LABEL = TP.NON_TRIALS_LABEL
 
@@ -77,7 +77,6 @@ local TPA_IMPORT_EDIT_MAX_CHARS = TPA_TRANSFER_MAX_CHARS + 1
 local TPA_ESTIMATED_ASSIGNMENTS_MIN = 90
 local TPA_ESTIMATED_ASSIGNMENTS_MAX = 150
 
-
 TP.TPA_TRANSFER_LIMITS = {
     maxChars = TPA_TRANSFER_MAX_CHARS,
     importEditMaxChars = TPA_IMPORT_EDIT_MAX_CHARS,
@@ -85,32 +84,7 @@ TP.TPA_TRANSFER_LIMITS = {
     estimatedAssignmentsMax = TPA_ESTIMATED_ASSIGNMENTS_MAX,
 }
 
-local function encode_byte(char)
-    return string.format("%02X", string.byte(char))
-end
-
-local function decode_pair(pair)
-    return string.char(tonumber(pair, 16))
-end
-
-function TP.TransferHexEncode(value)
-    return (tostring(value or ""):gsub(".", encode_byte))
-end
-
-function TP.TransferHexDecode(value)
-    if type(value) ~= "string" or (#value % 2) ~= 0 or value:find("[^%x]") then return nil end
-    return (value:gsub("(%x%x)", decode_pair))
-end
-
 local hexEncode, hexDecode = TP.TransferHexEncode, TP.TransferHexDecode
-
-function TP.TransferChecksum(value)
-    local checksum = 0
-    for index = 1, #value do
-        checksum = (checksum * 31 + string.byte(value, index)) % 2147483647
-    end
-    return string.format("%08X", checksum)
-end
 
 local TPA_SEPARATOR = ";"
 
@@ -195,7 +169,7 @@ local function serializeSelectedMechanics(selectedItems)
         local group = grouped[item.trialKey]
         if not group then
             group = {kind = kind, zoneId = zoneId, name = trialName, mechanics = {}, headings = {}, live = {}, seen = {}}
-            for _, category in ipairs(TP.UI:OrganizerGroups(item.trialKey)) do
+            for _, category in ipairs(TP.AssignmentLayout.Groups(item.trialKey)) do
                 for _, entry in ipairs(category) do
                     if entry.custom then
                         group.headings[entry.custom.id] = category.name
@@ -232,7 +206,7 @@ end
 local function serializeMechanics(trialKey, onlyMechanicId)
     if not TP.GetCustomTrialName(trialKey) then return nil, "EXPORT_GROUP_NOT_FOUND" end
     local items = {}
-    for _, group in ipairs(TP.UI:OrganizerGroups(trialKey)) do
+    for _, group in ipairs(TP.AssignmentLayout.Groups(trialKey)) do
         for _, entry in ipairs(group) do
             if entry.custom and (not onlyMechanicId or entry.custom.id == onlyMechanicId) then
                 table.insert(items, {trialKey = trialKey, mechanic = entry.custom})
@@ -316,24 +290,12 @@ local function validateTrialIdentity(sourceKind, sourceZoneText, trialNameHex)
     return {kind = sourceKind, name = sourceTrialName, zoneId = sourceZoneId}
 end
 
-local function detectTransferMarker(text)
-    local prefix = text:sub(1, 128)
-    prefix = prefix:gsub("^\239\187\191", "")
-    prefix = prefix:gsub("^%s*```[%w_-]*%s*", "")
-
-    if prefix:match("^%s*TPD[%sB]") then return "TPD" end
-    if prefix:match("^%s*TPA[%sB]") then return "TPA" end
-    if prefix:match("^%s*TPCA4[%sB]") then return "TPCA4" end
-    return nil
-end
-
 local function parseCustomExport(text)
     if type(text) ~= "string" then
         return nil, "TPA_EMPTY_INPUT"
     end
 
-
-    if detectTransferMarker(text) == "TPD" then
+    if TP.DetectTransferMarker(text) == "TPD" then
         return nil, "TPA_WRONG_IMPORT_TYPE"
     end
 
@@ -353,10 +315,7 @@ local function parseCustomExport(text)
     text = text:gsub("POS;", "\nPOS;")
     text = text:gsub("CHECK;", "\nCHECK;")
 
-    local lines = {}
-    for record in text:gmatch("%S+") do
-        lines[#lines + 1] = record
-    end
+    local lines = TP.SplitTransferRecords(text)
     local formatMarker = lines[1]
     if formatMarker == "TPD" then
         return nil, "TPA_WRONG_IMPORT_TYPE"
@@ -365,16 +324,11 @@ local function parseCustomExport(text)
         return nil, "TPA_INVALID_FORMAT"
     end
 
-    local checkPattern = "^CHECK;([%x]+)$"
-    local suppliedChecksum = (lines[#lines] or ""):match(checkPattern)
-    if not suppliedChecksum or #suppliedChecksum ~= 8 then
-        return nil, "TPA_INCOMPLETE"
+    local checksumOK, checksumError = TP.VerifyTransferChecksum(lines)
+    if not checksumOK then
+        return nil, checksumError == "incomplete" and "TPA_INCOMPLETE" or "TPA_CHECKSUM_FAILED"
     end
     table.remove(lines)
-    local payload = table.concat(lines, "\n")
-    if string.upper(suppliedChecksum) ~= TP.TransferChecksum(payload) then
-        return nil, "TPA_CHECKSUM_FAILED"
-    end
 
     local bundleVersion = lines[2]
     if bundleVersion ~= "BUNDLE;1" and bundleVersion ~= "BUNDLE;2" and bundleVersion ~= "BUNDLE;3" then
@@ -441,7 +395,7 @@ local function findMatchingImportTrial(source)
 end
 
 local function importMechanics(text)
-    if not Custom._EnsureTables() then
+    if not Model.ensureTables() then
         return false, "SAVED_DATA_NOT_READY"
     end
     local source, parseError = parseCustomExport(text)
@@ -486,9 +440,8 @@ local function importMechanics(text)
         totalImported = totalImported + #prepared
     end
 
-
     -- Share one ID index across the entire import batch.
-    local used_ids = Custom._IndexMechanicIds()
+    local used_ids = Model.index_mechanic_ids()
     local firstId
     for _, trialPlan in ipairs(plan) do
         local target = TP.GetCustomMechanics(trialPlan.trialKey)
@@ -500,7 +453,7 @@ local function importMechanics(text)
                 resolved[heading] = resolveHeading(heading)
             end
             mechanic.boss = resolved[heading]
-            mechanic.id = Custom._CreateMechanicId(used_ids)
+            mechanic.id = Model.allocate_mechanic_id(used_ids)
             firstId = firstId or mechanic.id
             table.insert(target, mechanic)
         end

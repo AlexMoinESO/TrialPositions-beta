@@ -415,3 +415,94 @@ function UI:PrepareListControlForReuse(control, controlType)
     control:SetHidden(false)
     return control
 end
+
+-- Dialog controls use the same creation/pooling path in assignments and Appearance.
+function UI:CreateDialogLabel(parent, text, x, y, width, height, font, color, alignment, pool, key)
+    local label = pool and pool:AcquireListControl(parent, CT_LABEL, key)
+        or WINDOW_MANAGER:CreateControl(nil, parent, CT_LABEL)
+    label:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
+    label:SetDimensions(width, height)
+    label:SetFont(font)
+    label:SetText(text or "")
+    label:SetColor(unpack(color))
+    label:SetHorizontalAlignment(alignment or TEXT_ALIGN_LEFT)
+    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    return label
+end
+
+function UI:CreateDialogButtonBase(parent, text, x, y, width, height, font, alignment, pool, key, insets)
+    local button = pool and pool:AcquireListControl(parent, CT_BUTTON, key)
+        or WINDOW_MANAGER:CreateControl(nil, parent, CT_BUTTON)
+    button:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
+    button:SetDimensions(width, height)
+    button.tpDisabled = false
+    if self.SetButtonEnabled then self:SetButtonEnabled(button, true)
+    else
+        button:SetEnabled(true)
+        button:SetMouseEnabled(true)
+        button:SetAlpha(1)
+    end
+    if button.SetClickSound then button:SetClickSound("Click") end
+    if not button.bg then
+        button.bg = WINDOW_MANAGER:CreateControl(nil, button, CT_BACKDROP)
+        button.bg:SetAnchorFill(button)
+    end
+    button.bg:SetEdgeTexture(nil, 1, 1, 1)
+    if not button.label then button.label = WINDOW_MANAGER:CreateControl(nil, button, CT_LABEL) end
+    local label = button.label
+    label:ClearAnchors()
+    if insets then
+        label:SetAnchor(TOPLEFT, button, TOPLEFT, insets[1], 0)
+        label:SetAnchor(BOTTOMRIGHT, button, BOTTOMRIGHT, -insets[2], 0)
+    else
+        label:SetAnchorFill(button)
+    end
+    label:SetFont(font)
+    label:SetText(text or "")
+    label:SetAlpha(1)
+    label:SetHorizontalAlignment(alignment or TEXT_ALIGN_CENTER)
+    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    return button
+end
+
+function UI:StyleDialogFrame(window, palette)
+    if self.SetBackdropPalette then
+        self:SetBackdropPalette(window.bg, palette.background, palette.backgroundEdge)
+        self:SetBackdropPalette(window.header, palette.header or palette.background, palette.headerEdge or palette.backgroundEdge)
+    else
+        window.bg:SetCenterColor(unpack(palette.background))
+        window.bg:SetEdgeColor(unpack(palette.backgroundEdge))
+        window.header:SetCenterColor(unpack(palette.header or palette.background))
+        window.header:SetEdgeColor(unpack(palette.headerEdge or palette.backgroundEdge))
+    end
+    window.headerLabel:SetColor(unpack(palette.title))
+end
+
+function UI:InitializeDialogFrame(window, title, width, height, headerHeight, font, palette)
+    window:SetDimensions(width, height)
+    window:SetMovable(true)
+    window:SetMouseEnabled(true)
+    window:SetClampedToScreen(true)
+    window:ClearAnchors()
+    window:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
+    if not window.bg then
+        window.bg = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
+        window.bg:SetAnchorFill(window)
+        window.bg:SetEdgeTexture(nil, 1, 1, 1)
+    end
+    if not window.header then
+        window.header = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
+        window.header:SetAnchor(TOPLEFT, window, TOPLEFT, 0, 0)
+        window.header:SetEdgeTexture(nil, 1, 1, 1)
+    end
+    window.header:SetDimensions(width, headerHeight)
+    if not window.headerLabel then
+        window.headerLabel = self:CreateDialogLabel(window.header, title, 14, 0,
+            width - 28, headerHeight, font, palette.title)
+    else
+        window.headerLabel:SetDimensions(width - 28, headerHeight)
+        window.headerLabel:SetText(title)
+        window.headerLabel:SetFont(font)
+    end
+    self:StyleDialogFrame(window, palette)
+end

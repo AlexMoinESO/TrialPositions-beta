@@ -162,19 +162,7 @@ function UI:Toggle()
         return
     end
 
-    local currentZoneId = self:ResolveSelectionForOpen()
-    if not currentZoneId or not TP.IsSupportedTrialZone(currentZoneId) then
+    if not self:EnsureShown() then
         TP.NotifyWarning(nil, "TrialPositions could not open a trial assignment because you are not currently in a supported trial. Enter a supported trial and try again.")
-        return
     end
-
-    if not self.window then self:Create() end
-    self.panelEnabled = true
-    SCENE_MANAGER:SetInUIMode(true)
-    self:RegisterFragment()
-    self:PopulateMechanicList()
-
-    self.window:SetHidden(false)
-    if TP.UpdateGroupEventSubscriptions then TP.UpdateGroupEventSubscriptions() end
-    if TP.ScheduleGroupRefresh then TP.ScheduleGroupRefresh() end
 end

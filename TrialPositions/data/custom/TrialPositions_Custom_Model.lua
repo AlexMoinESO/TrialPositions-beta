@@ -5,18 +5,14 @@ TrialPositions = TrialPositions or {}
 local TP = TrialPositions
 
 local ROLE_ORDER = { "tank", "healer", "dps", "any" }
-local ROLE_LABELS = { tank = "Tank", healer = "Healer", dps = "DD", any = "Any" }
+local ROLE_LABELS = TP.ASSIGNMENT_ROLE_LABELS
 local NON_TRIALS_KEY = "non-trials"
 local NON_TRIALS_LABEL = "Non-Trials"
 TP.NON_TRIALS_KEY = NON_TRIALS_KEY
 TP.NON_TRIALS_LABEL = NON_TRIALS_LABEL
 
 local function normalizeRequiredRole(role)
-    if role == "tank" or role == "healer" or role == "dps" or role == "any" then
-        return role
-    end
-
-    return "any"
+    return ROLE_LABELS[role] and role or TP.ASSIGNMENT_ROLE_ANY
 end
 local MISSING = "@Missing"
 local function copyTable(source)
@@ -195,11 +191,6 @@ local function allocate_mechanic_id(used)
 end
 
 TP.Custom = TP.Custom or {}
-TP.Custom._NormalizeRequiredRole = normalizeRequiredRole
-TP.Custom._EnsureTables = ensureTables
-TP.Custom._CreateMechanicId = allocate_mechanic_id
-TP.Custom._IndexMechanicIds = index_mechanic_ids
-
 local function splitTrialKey(trialKey)
     if trialKey == NON_TRIALS_KEY then return "nonTrials" end
     if type(trialKey) ~= "string" then return nil end
@@ -281,17 +272,10 @@ local function ensureAssignmentTable(trialKey, mechanic)
     return saved
 end
 
-local function roleMatches(requiredRole, playerRole)
-    local normalizedRole = normalizeRequiredRole(requiredRole)
-    return normalizedRole == "any" or normalizedRole == playerRole
-end
-
-local function rolePriority(role)
-
-    local normalizedRole = normalizeRequiredRole(role)
-    if normalizedRole == "any" then return 3 end
-    if normalizedRole == "dps" then return 2 end
-    return 1
+local function getSlotRoles(mechanic)
+    local roles = {}
+    for i, position in ipairs(mechanic.positions) do roles[i] = TP.AssignmentRoleId(normalizeRequiredRole(position.role)) end
+    return roles
 end
 
 local function saveCustomAssignments(trialKey, mechanicId, assignments)
@@ -435,315 +419,57 @@ function TP.DeleteCustomAssignmentTrashEntry(index)
     return true
 end
 
-function TP.ClearCustomAssignmentTrash()
-    if not ensureTables() then return false end
-    TP.SV.customAssignmentTrash = {}
-    return true
-end
-
-function TP.RestoreAllCustomAssignmentsFromTrash()
-    if not ensureTables() then return 0, 0 end
-    local restored, kept = 0, 0
-
-    local index = 1
-    while index <= #TP.SV.customAssignmentTrash do
-        local ok = restoreCustomAssignmentFromTrash(index, true)
-        if ok then
-            restored = restored + 1
-        else
-            kept = kept + 1
-            index = index + 1
-        end
-    end
-    if restored > 0 then
-
-        normalizedSavedVariables = nil
-        ensureTables()
-    end
-    return restored, kept
-end
-
 function TP.AssignCustomMechanic(trialKey, mechanicId, silent, shuffle, avoidPrevious, unlockOverrides, skip_message)
     if not ensureTables() then return nil end
     local mechanic = findMechanic(trialKey, mechanicId)
     if not mechanic then return nil end
-
     local assignments = ensureAssignmentTable(trialKey, mechanic)
-
-    if GetGroupSize() == 0 then
-        if shuffle then
-            for _, assignment in ipairs(assignments) do
-                assignment.name = MISSING
-                TP.NormalizeAssignmentRow(assignment)
-            end
-        elseif unlockOverrides then
-            for _, assignment in ipairs(assignments) do
-                assignment.locked = false
-                assignment.manual = false
-            end
-        end
-        saveCustomAssignments(trialKey, mechanicId, assignments)
-        TP.lastCustomMechanicShown = mechanicId
-        if not skip_message then return TP.FormatPositions(assignments) end
-        return nil
-    end
-
-    local snapshot = TP.GetGroupSnapshot()
-    local byName = snapshot.byName
-    local players = shuffle and snapshot.players or snapshot.onlineFirstPlayers
-
-    local order, used = {}, {}
-    for priority = 1, 3 do
-        for i, position in ipairs(mechanic.positions) do
-            if rolePriority(position.role) == priority then order[#order + 1] = i end
-        end
-    end
-    local previousNames = avoidPrevious and {} or nil
-    if avoidPrevious or unlockOverrides then
-        for index, row in ipairs(assignments) do
-            if previousNames then previousNames[index] = row.name end
-            if unlockOverrides then row.locked = false end
-        end
-    end
-
-    local retentionOrder = {}
-    for _, slotIndex in ipairs(order) do
-        if not unlockOverrides and assignments[slotIndex].locked == true then
-            retentionOrder[#retentionOrder + 1] = slotIndex
-        end
-    end
-    for _, slotIndex in ipairs(order) do
-        if unlockOverrides or assignments[slotIndex].locked ~= true then
-            retentionOrder[#retentionOrder + 1] = slotIndex
-        end
-    end
-
-    for _, slotIndex in ipairs(retentionOrder) do
-        local definition = mechanic.positions[slotIndex]
-        local assignment = assignments[slotIndex]
-        local current = assignment.name
-        local player = current and current ~= MISSING and byName[current] or nil
-        local isLocked = assignment.locked == true and not unlockOverrides
-        local keepManualPlacement = not shuffle and assignment.manual == true
-
-        local deferRoleValidation = not shuffle and player and player.role == nil
-        local valid = player and (roleMatches(definition.role, player.role)
-            or isLocked or keepManualPlacement or deferRoleValidation) and not used[current]
-
-        if shuffle and not isLocked then valid = false end
-        if valid then
-            used[player.name] = true
-            assignment.assignedRole = player.role
-        else
-            assignment.name = MISSING
-            assignment.assignedRole = nil
-            assignment.manual = false
-            assignment.locked = false
-        end
-
-        assignment.position = definition.name
-        assignment.role = definition.role
-    end
-
-    local roleSpecificOpenSlots, anyOpenSlots = {}, {}
-    for _, slotIndex in ipairs(order) do
-        local assignment = assignments[slotIndex]
-        local keepManualPlacement = not shuffle and assignment.manual == true
-        if assignment.name == MISSING and not assignment.locked and not keepManualPlacement then
-            if normalizeRequiredRole(mechanic.positions[slotIndex].role) == "any" then
-                anyOpenSlots[#anyOpenSlots + 1] = slotIndex
-            else
-                roleSpecificOpenSlots[#roleSpecificOpenSlots + 1] = slotIndex
-            end
-        end
-    end
-
-    local function fillOpenSlots(slotIndexes)
-        if #slotIndexes == 0 then return end
-
-        if avoidPrevious then
-            local candidates = {}
-            for _, player in ipairs(players) do
-                if player.role and not used[player.name] then
-                    candidates[#candidates + 1] = player
-                end
-            end
-            local matched = TP.BuildShuffleAssignmentMap(slotIndexes, candidates, previousNames,
-                function(slotIndex, candidate)
-                    return roleMatches(mechanic.positions[slotIndex].role, candidate.role)
-                end)
-
-            for _, slotIndex in ipairs(slotIndexes) do
-                local assignment = assignments[slotIndex]
-                local candidate = matched[slotIndex]
-                assignment.name = candidate and candidate.name or MISSING
-                assignment.assignedRole = candidate and candidate.role or nil
-                assignment.manual = false
-                assignment.locked = false
-                if candidate then used[candidate.name] = true end
-            end
-            return
-        end
-
-        for _, slotIndex in ipairs(slotIndexes) do
-            local assignment = assignments[slotIndex]
-            local candidate
-            if shuffle then
-                local eligible = {}
-                for _, player in ipairs(players) do
-                    if player.role and not used[player.name]
-                        and roleMatches(mechanic.positions[slotIndex].role, player.role) then
-                        eligible[#eligible + 1] = player
-                    end
-                end
-                TP.ShuffleTable(eligible)
-                candidate = eligible[1]
-            else
-                for _, player in ipairs(players) do
-                    if player.role and not used[player.name]
-                        and roleMatches(mechanic.positions[slotIndex].role, player.role) then
-                        candidate = player
-                        break
-                    end
-                end
-            end
-
-            assignment.name = candidate and candidate.name or MISSING
-            assignment.assignedRole = candidate and candidate.role or nil
-            assignment.manual = false
-            assignment.locked = false
-            if candidate then used[candidate.name] = true end
-        end
-    end
-
-    fillOpenSlots(roleSpecificOpenSlots)
-    fillOpenSlots(anyOpenSlots)
-
+    local snapshot = GetGroupSize() > 0 and TP.GetGroupSnapshot() or nil
+    TP.AssignRosterSlots(assignments, getSlotRoles(mechanic), snapshot, {
+        shuffle = shuffle, avoidPrevious = avoidPrevious, keepLocks = not unlockOverrides,
+    })
     saveCustomAssignments(trialKey, mechanicId, assignments)
     TP.lastCustomMechanicShown = mechanicId
-
-    local message
-    if not skip_message then message = TP.FormatPositions(assignments) end
-    if not silent and TP.UI then TP.UI:PopulateMechanicList() end
-    return message
+    if snapshot and not silent and TP.UI then TP.UI:PopulateMechanicList() end
+    if not skip_message then return TP.FormatPositions(assignments) end
 end
 
 function TP.OverrideCustomAssignment(trialKey, mechanicId, positionIndex, playerName, silent, lockDisplaced)
     local mechanic = findMechanic(trialKey, mechanicId)
-    local definition = mechanic and mechanic.positions[positionIndex]
-    if not definition then
+    if not mechanic or not mechanic.positions[positionIndex] then
         TP.NotifyWarning("TP-ASSIGN-001")
         return false
     end
-
-    local normalizedName = TP.NormalizeName(playerName)
-    if type(normalizedName) ~= "string" or normalizedName == "" then
-        TP.NotifyWarning(nil, "Select a current group member and try again.")
-        return false
-    end
-
+    local name = TP.NormalizeName(playerName)
     local snapshot = TP.GetGroupSnapshot()
-    local candidate = snapshot.byName[normalizedName]
-    if not candidate then
+    if not name or not snapshot.byName[name] then
         TP.NotifyWarning("TP-GROUP-001")
         return false
     end
-
     local assignments = ensureAssignmentTable(trialKey, mechanic)
-    local working = copyTable(assignments)
-    local targetAssignment = working[positionIndex]
-    if not targetAssignment then
-        TP.NotifyWarning("TP-ASSIGN-001")
-        return false
-    end
-
     if lockDisplaced then
-
-        if not roleMatches(definition.role, candidate.role) then
-            TP.NotifyDragRoleProtection()
-            return false
-        end
-
         local sourceIndex
-        for index, assignment in ipairs(working) do
-            if assignment.name == normalizedName then
-                sourceIndex = index
-                break
-            end
+        for i, row in ipairs(assignments) do
+            if row.name == name then sourceIndex = i; break end
         end
-        if not sourceIndex or sourceIndex == positionIndex then
-            TP.NotifyWarning("TP-ASSIGN-001")
+        if not sourceIndex or not TP.MoveAssignmentRows(assignments, getSlotRoles(mechanic), sourceIndex,
+            positionIndex, name, snapshot) then
+            if not sourceIndex then TP.NotifyWarning("TP-ASSIGN-001") end
             return false
         end
-
-        local sourceAssignment = working[sourceIndex]
-        local displacedName = targetAssignment.name or MISSING
-        if displacedName ~= MISSING then
-            local displacedPlayer = snapshot.byName[displacedName]
-            if not displacedPlayer then
-                TP.NotifyWarning("TP-GROUP-002")
-                return false
-            end
-            if not roleMatches(mechanic.positions[sourceIndex].role, displacedPlayer.role) then
-                TP.NotifyDragRoleProtection()
-                return false
-            end
-            sourceAssignment.name = displacedName
-            sourceAssignment.assignedRole = displacedPlayer.role
-            sourceAssignment.manual = true
-            sourceAssignment.locked = true
-        else
-            sourceAssignment.name = MISSING
-            sourceAssignment.assignedRole = nil
-            sourceAssignment.manual = false
-            sourceAssignment.locked = false
-        end
-
-        sourceAssignment.position = mechanic.positions[sourceIndex].name
-        sourceAssignment.role = mechanic.positions[sourceIndex].role
-        targetAssignment.name = normalizedName
-        targetAssignment.position = definition.name
-        targetAssignment.role = definition.role
-        targetAssignment.assignedRole = candidate.role
-        targetAssignment.manual = true
-        targetAssignment.locked = true
     else
-
-        local displacedName = targetAssignment.name or MISSING
-        local displacedPlayerWillBeUnassigned = TP.ApplyManualAssignmentSwap(
-            working, positionIndex, normalizedName)
-        if displacedPlayerWillBeUnassigned == nil then return false end
-
-        for _, assignment in ipairs(working) do
-            local member = assignment.name ~= MISSING and snapshot.byName[assignment.name] or nil
-            if member then assignment.assignedRole = member.role end
-        end
-        if displacedPlayerWillBeUnassigned then
+        local displacedName = assignments[positionIndex].name
+        local displaced = TP.ApplyManualAssignmentSwap(assignments, positionIndex, name)
+        if displaced == nil then return false end
+        TP.RefreshPlacementRoles(assignments, snapshot)
+        if displaced then
             TP.NotifyWarning(nil, displacedName .. " is now unassigned because no empty position was available. Add a position or assign them manually.")
         end
     end
-
-    local seen = {[normalizedName] = true}
-    for index, assignment in ipairs(working) do
-        if index ~= positionIndex and assignment.name ~= MISSING then
-            if seen[assignment.name] then
-                assignment.name = MISSING
-                assignment.assignedRole = nil
-                assignment.manual = false
-                assignment.locked = false
-            else
-                seen[assignment.name] = true
-            end
-        end
-    end
-
-    saveCustomAssignments(trialKey, mechanicId, working)
+    saveCustomAssignments(trialKey, mechanicId, assignments)
     if TP.UI then TP.UI:PopulateMechanicList() end
-    if silent then
-        TP.RefreshAssignmentDraft(trialKey, mechanicId, working)
-    else
-        TP.PrintCustomAssignments(trialKey, mechanicId)
-    end
+    if silent then TP.RefreshAssignmentDraft(trialKey, mechanicId, assignments)
+    else TP.PrintCustomAssignments(trialKey, mechanicId) end
     return true
 end
 
@@ -899,6 +625,7 @@ TP.Custom.Model = {
     copyTable = copyTable,
     ensureTables = ensureTables,
     allocate_mechanic_id = allocate_mechanic_id,
+    index_mechanic_ids = index_mechanic_ids,
     splitTrialKey = splitTrialKey,
     findMechanic = findMechanic,
     ensureAssignmentTable = ensureAssignmentTable,

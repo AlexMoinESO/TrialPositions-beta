@@ -196,23 +196,13 @@ local function normalizeTPDInput(code)
     code = code:gsub("COLOR;", "\nCOLOR;")
     code = code:gsub("CHECK;", "\nCHECK;")
 
-    local lines = {}
-    for record in code:gmatch("%S+") do
-        lines[#lines + 1] = record
-    end
-    return lines
+    return TP.SplitTransferRecords(code)
 end
 
 local function parseTPDCode(code)
-    if type(code) == "string" then
-        local prefix = code:sub(1, 128)
-        prefix = prefix:gsub("^\239\187\191", "")
-        prefix = prefix:gsub("^%s*```[%w_-]*%s*", "")
-        local isAssignmentBundle = prefix:match("^%s*TPA[%sB]") ~= nil
-            or prefix:match("^%s*TPCA4[%sB]") ~= nil
-        if isAssignmentBundle then
-            return nil, "This is an assignment export, not an Appearance design. Nothing was imported. Open Your Assignments and choose Import there."
-        end
+    local marker = TP.DetectTransferMarker(code)
+    if marker == "TPA" or marker == "TPCA4" then
+        return nil, "This is an assignment export, not an Appearance design. Nothing was imported. Open Your Assignments and choose Import there."
     end
     local lines, normalizeError = normalizeTPDInput(code)
     if not lines then return nil, normalizeError end
@@ -233,15 +223,10 @@ local function parseTPDCode(code)
         return nil, "The TPD bundle has an invalid design count."
     end
 
-    local check = lines[#lines] and lines[#lines]:match("^CHECK;([%x]+)$")
-    if not check or #check ~= 8 then
-        return nil, "The TPD bundle is incomplete or has no checksum."
-    end
-    local payloadLines = {}
-    for index = 1, #lines - 1 do payloadLines[index] = lines[index] end
-    local payload = table.concat(payloadLines, "\n")
-    if TP.TransferChecksum(payload) ~= string.upper(check) then
-        return nil, "The TPD checksum does not match. Please copy the complete code again."
+    local checksumOK, checksumError = TP.VerifyTransferChecksum(lines)
+    if not checksumOK then
+        return nil, checksumError == "incomplete" and "The TPD bundle is incomplete or has no checksum."
+            or "The TPD checksum does not match. Please copy the complete code again."
     end
 
     local allowed, allowedKeys = getAllowedThemeColorKeys()

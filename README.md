@@ -6,7 +6,7 @@
 ![Language](https://img.shields.io/badge/Language-Lua-000080?logo=lua)
 ![License](https://img.shields.io/badge/License-Non--Commercial-blue)
 ![Development](https://img.shields.io/badge/Development-AI--Assisted-purple)
-![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%202-orange)
+![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%203-orange)
 ![Status](https://img.shields.io/badge/Status-Public%20Beta-orange)
 
 > [!WARNING]
@@ -26,17 +26,19 @@ Version 2.6.0 introduces encounter-based assignment organization, expanded Trial
 
 <img align="right" width="270" alt="TrialPositions Beta Preview" src="https://github.com/user-attachments/assets/a3910824-55a6-44e9-876b-ff70942cab2a" />
 
-- **Expanded Trial Support** — Added Sanctum Ophidia and Opulent Ordeal (Night Market) to Trial selectors, custom assignment workflows and zone detection. Both Trials are ready for custom assignments without predefined assignment templates.
+- **Expanded Trial Support** — Added Sanctum Ophidia and Opulent Ordeal (Night Market) to Trial selectors, custom assignment workflows and zone detection. Both Trials support custom assignments; Sanctum Ophidia now also includes a default 2 Groups template, while Opulent Ordeal has no default templates.
 - **Encounter-Based Categories** — Built-in and custom assignments are grouped by boss or encounter. Assignments without a specific encounter appear under General.
 - **Custom Headings & Organization** — Use **Manage > Organize** to create custom headings, reorder categories and assignments, move assignments between categories, and control their visibility. The same organization options are available for Non-Trials.
 - **Improved Assignment Editor** — Select a Trial and category when creating or editing an assignment. Copied templates can retain their original category.
 - **Category-Aware Import & Export** — The new `TPA BUNDLE;3` format preserves category information, including custom headings. Legacy export codes remain available for older compatible addon versions.
 - **Improved Bin** — Deleted custom assignments retain their category, visibility, list position and saved player placements for restoration. If the original custom heading has been deleted, restored assignments return to General.
 - **Refined User Interface** — Redesigned Organize and Bin views, compact rows, context menus, improved dropdown positioning and more consistent dialog behavior.
-- **Standardized Built-In Assignments** — All 38 built-in assignment names have been standardized, with internal assignment IDs separated from display names.
+- **Standardized Built-In Assignments** — The 38 existing built-in assignment names have been standardized, with internal assignment IDs separated from display names.
 - **Internal Refactoring** — Lua modules have been reorganized by responsibility, with shared assignment operations and UI components extracted into dedicated modules.
 
-**Beta 2:** Corrected the release identification in-game and in feedback mail, hardened design transfer name/color validation and preserved unique design names through export and re-import. The transfer formats and SavedVariables schema are unchanged. Offline regression testing has been completed; testing in the ESO client remains required.
+**Beta 3:** Consolidated the assignment engine for all built-in and custom assignments. Roles, flexible slots, locks, manual assignments, drag-and-drop and shuffle now share the same rules. Trial and encounter definitions are centralized, and assignment layout, rendering, dialogs and transfer primitives are reused across workflows. Fixed a custom Any-slot issue when a fixed role becomes vacant. All 39 default templates, existing data formats and saved layouts are retained. Offline regression testing has been completed; testing in the ESO client remains required.
+
+**Beta 2:** Added a role-aware 2 Groups assignment for Sanctum Ophidia (Group 1: 1 tank, 1 healer, 4 DDs; Group 2: 1 flexible slot, 1 healer, 4 DDs). Corrected the release identification in-game and in feedback mail, hardened design transfer name/color validation and preserved unique design names through export and re-import. The transfer formats and SavedVariables schema are unchanged. Offline regression testing has been completed; testing in the ESO client remains required.
 
 See the [Changelog](TrialPositions/Changelog.txt) for the complete list of changes, fixes and compatibility notes.
 
@@ -84,10 +86,10 @@ A customizable keybinding for toggling the main window is available in the ESO C
 
 | Item | Beta information |
 |---|---|
-| Version | 2.6.0 Beta 2 |
+| Version | 2.6.0 Beta 3 |
 | Release channel | Public Beta |
 | Date | 2027-01-02 |
-| AddOnVersion | 23069 |
+| AddOnVersion | 23072 |
 | Manifest API target | 101051 |
 | Previous stable version | 2.5.0 |
 | SavedVariables | `TrialPositions_SavedVars` |

@@ -170,25 +170,9 @@ local function createAppearanceWindow()
         discardIncompleteAppearanceWindow(nil)
         return nil
     end
-    window:SetDimensions(APPEARANCE_WINDOW_WIDTH, APPEARANCE_WINDOW_HEIGHT)
-    window:SetMovable(true)
-    window:SetClampedToScreen(true)
-    window:ClearAnchors()
-    window:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
-
     local palette = getAppearancePalette()
-    local bg = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
-    bg:SetAnchorFill(window)
-    bg:SetEdgeTexture(nil, 1, 1, 1)
-    window.bg = bg
-
-    local header = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
-    header:SetAnchor(TOPLEFT, window, TOPLEFT, 0, 0)
-    header:SetDimensions(APPEARANCE_WINDOW_WIDTH, 38)
-    header:SetEdgeTexture(nil, 1, 1, 1)
-    window.header = header
-    window.headerLabel = createAppearanceLabel(header, "APPEARANCE & DESIGNS", 14, 0,
-        APPEARANCE_WINDOW_WIDTH - 28, 38, TP.GetThemedFont("BOLD_FONT", 15), palette.title)
+    TP.UI:InitializeDialogFrame(window, "APPEARANCE & DESIGNS", APPEARANCE_WINDOW_WIDTH,
+        APPEARANCE_WINDOW_HEIGHT, 38, TP.GetThemedFont("BOLD_FONT", 15), palette)
 
     if not TP.UI:EnsureScrollSurface(window, "TrialPositionsAppearanceScroll" .. tostring(serial),
         window, 18, APPEARANCE_SCROLL_TOP, APPEARANCE_CONTENT_WIDTH, APPEARANCE_SCROLL_HEIGHT) then

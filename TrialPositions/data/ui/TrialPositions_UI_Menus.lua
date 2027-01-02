@@ -47,13 +47,13 @@ local function getThemedMenuToneColor(palette, tone)
     return palette.text
 end
 
-local function ensureThemedMenuRow(self, index)
-    local row = self.themedMenuRows[index]
+local function ensurePopupRow(self, menu, rows, index, close)
+    local row = rows[index]
     if row then return row end
 
     local wm = WINDOW_MANAGER
     row = {}
-    row.button = wm:CreateControl(nil, self.themedMenu, CT_BUTTON)
+    row.button = wm:CreateControl(nil, menu, CT_BUTTON)
     row.button:SetMouseEnabled(true)
     row.button:SetClickSound("Click")
 
@@ -103,14 +103,20 @@ local function ensureThemedMenuRow(self, index)
         if mouseButton ~= MOUSE_BUTTON_INDEX_LEFT or not upInside then return end
         local entry = control.entry
         if not entry or entry.disabled or entry.separator or not entry.callback then return end
-        UI:HideThemedMenu()
+        close(UI)
         entry.callback()
     end)
 
+    row.button.bg = row.bg
+    row.button.label = row.label
     row.button.rowBg = row.bg
     row.button.rowLabel = row.label
-    self.themedMenuRows[index] = row
+    rows[index] = row
     return row
+end
+
+local function ensureThemedMenuRow(self, index)
+    return ensurePopupRow(self, self.themedMenu, self.themedMenuRows, index, UI.HideThemedMenu)
 end
 
 local function ensureThemedMenu(self)
@@ -240,7 +246,6 @@ function UI:ShowThemedMenu(anchorControl, entries, options)
         local canActivate = not isDisabled and type(entry.callback) == "function"
         if UI.SetButtonEnabled then
 
-
             local shouldDim = entry.disabled == true
                 or (not isHeader and not isSeparator and type(entry.callback) ~= "function")
             UI:SetButtonEnabled(button, canActivate, shouldDim)
@@ -291,59 +296,7 @@ function UI:HidePlayerAssignmentDropdown()
 end
 
 local function ensurePlayerAssignmentMenuRow(self, index)
-    local row = self.playerAssignmentMenuRows[index]
-    if row then return row end
-
-    local wm = WINDOW_MANAGER
-    local menu = self.playerAssignmentMenu
-    row = {}
-    row.button = wm:CreateControl(nil, menu, CT_BUTTON)
-    row.button:SetMouseEnabled(true)
-    row.button:SetClickSound("Click")
-
-    row.bg = wm:CreateControl(nil, row.button, CT_BACKDROP)
-    row.bg:SetAnchorFill(row.button)
-    row.bg:SetEdgeTexture(nil, 1, 1, 1)
-
-    row.label = wm:CreateControl(nil, row.button, CT_LABEL)
-    row.label:SetAnchor(TOPLEFT, row.button, TOPLEFT, 8, 0)
-    row.label:SetAnchor(BOTTOMRIGHT, row.button, BOTTOMRIGHT, -6, 0)
-    row.label:SetFont(getThemedFont("MEDIUM_FONT", 14))
-    row.label:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
-    row.label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    row.label:SetMouseEnabled(false)
-
-    row.button:SetHandler("OnMouseEnter", function(control)
-        local palette = control.palette or UI:GetPalette()
-        if control.entry and not control.entry.disabled then
-            control.rowBg:SetCenterColor(unpack(palette.hoverRow))
-            control.rowBg:SetEdgeColor(unpack(palette.hoverEdge))
-            control.rowLabel:SetColor(unpack(palette.hoverText))
-        end
-    end)
-    row.button:SetHandler("OnMouseExit", function(control)
-        local palette = control.palette or UI:GetPalette()
-        control.rowBg:SetCenterColor(unpack(palette.row))
-        control.rowBg:SetEdgeColor(unpack(palette.rowEdge))
-        local entry = control.entry
-        local textColor = entry and entry.disabled and palette.section
-            or (entry and entry.tone and getThemedMenuToneColor(palette, entry.tone) or palette.text)
-        control.rowLabel:SetColor(unpack(textColor))
-    end)
-    row.button:SetHandler("OnMouseUp", function(control, mouseButton, upInside)
-        if mouseButton ~= MOUSE_BUTTON_INDEX_LEFT or not upInside then return end
-        local entry = control.entry
-        if not entry or entry.disabled then return end
-        UI:HidePlayerAssignmentDropdown()
-        if entry.callback then entry.callback() end
-    end)
-
-    row.button.bg = row.bg
-    row.button.label = row.label
-    row.button.rowBg = row.bg
-    row.button.rowLabel = row.label
-    self.playerAssignmentMenuRows[index] = row
-    return row
+    return ensurePopupRow(self, self.playerAssignmentMenu, self.playerAssignmentMenuRows, index, UI.HidePlayerAssignmentDropdown)
 end
 
 local function ensurePlayerAssignmentMenu(self)
@@ -427,6 +380,7 @@ function UI:ShowPlayerAssignmentDropdown(anchorControl, _title, entries)
         local rowTextColor = entry.disabled and palette.section
             or (entry.tone and getThemedMenuToneColor(palette, entry.tone) or palette.text)
         row.label:SetColor(unpack(rowTextColor))
+        button.entry.textColor = rowTextColor
         if UI.SetButtonEnabled then
             UI:SetButtonEnabled(button, not entry.disabled)
         else
@@ -507,7 +461,6 @@ function UI:EnsureTrialDropdown()
 
     local wm = WINDOW_MANAGER
 
-
     local dropdown = wm:CreateTopLevelWindow("TrialPositionsTrialDropdownWindow")
     dropdown:SetDimensions(TRIAL_DROPDOWN_WIDTH, 10)
     dropdown:SetHidden(true)
@@ -572,7 +525,6 @@ function UI:EnsureTrialDropdownRow(index)
         self:UpdateTrialDropdownRow(row)
     end)
 
-
     row.button:SetHandler("OnMouseUp", function(_, mouseButton, upInside)
         if not upInside or mouseButton ~= MOUSE_BUTTON_INDEX_LEFT then return end
         local selectionKey = row.selectionKey
@@ -601,7 +553,6 @@ function UI:ShowTrialDropdown(anchorControl)
         self:HideTrialDropdown()
         return
     end
-
 
     -- Copy the cached trial list before appending the Non-Trials entry.
     local trials = {unpack(TP.GetSortedTrialZones())}

@@ -357,24 +357,12 @@ function TP.GetManualAssignmentCandidates(excludeName)
     return candidates
 end
 
-local ROLE_LABEL_BY_KEY = { tank = "Tank", healer = "Healer", dps = "DD" }
+local ROLE_LABEL_BY_KEY = TP.ASSIGNMENT_ROLE_LABELS
 
 local function savedRoleKey(savedRole)
     if type(savedRole) == "number" then return ROLE_KEY_BY_ID[savedRole] end
-    if ROLE_LABEL_BY_KEY[savedRole] then return savedRole end
+    if savedRole ~= TP.ASSIGNMENT_ROLE_ANY and ROLE_LABEL_BY_KEY[savedRole] then return savedRole end
     return nil
-end
-
-function TP.GetActualRoleKey(playerName, savedRole, unitTag)
-    if playerName and playerName ~= "@Missing" then
-        unitTag = unitTag or TP.GetUnitTagByName(playerName)
-        if unitTag then
-            local roleId = TP.GetGroupMemberRole(unitTag)
-            local liveRole = ROLE_KEY_BY_ID[roleId]
-            if liveRole then return liveRole end
-        end
-    end
-    return savedRoleKey(savedRole)
 end
 
 -- One cached lookup per rendered assignment; death is intentionally live.
@@ -393,10 +381,8 @@ function TP.GetRoleLabel(roleKey)
 end
 
 function TP.GetRoleLabelForRoleId(roleId)
+    if roleId == TP.ASSIGNMENT_ROLE_ANY then return ROLE_LABEL_BY_KEY[roleId] end
     local roleKey = ROLE_KEY_BY_ID[roleId]
     return roleKey and ROLE_LABEL_BY_KEY[roleKey] or nil
 end
 
-function TP.IsUnitDPS(unitTag)
-    return TP.GetGroupMemberRole(unitTag) == LFG_ROLE_DPS
-end

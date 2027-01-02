@@ -329,16 +329,18 @@ local function canRefreshConnectionOnly(kind, targetId, targetName, rows, snapsh
             or (kind == "custom" and binding.assignment ~= row)
             or (kind == "builtIn" and binding.entry ~= row)
             or row.assignedRole ~= member.role then return false end
+        local requiredRole
         if kind == "custom" then
             local definition = positions[i]
             if type(definition) ~= "table" or TP.Custom.Model.normalizeRequiredRole(definition.role) ~= definition.role
                 or row.position ~= definition.name or row.role ~= definition.role then return false end
-            if not row.locked and not row.manual and definition.role ~= "any"
-                and definition.role ~= member.role then return false end
+            requiredRole = TP.AssignmentRoleId(definition.role)
         else
             if row.position ~= positions[i] then return false end
-            if not row.locked and not row.manual
-                and TP.GetRequiredRoleForPosition(targetId, targetName, i) ~= member.roleId then return false end
+            requiredRole = TP.GetRequiredRoleForPosition(targetId, targetName, i)
+        end
+        if not row.locked and not row.manual and not TP.AssignmentRoleMatches(requiredRole, member.roleId) then
+            return false
         end
         seen[row.name] = true
     end
@@ -408,12 +410,7 @@ local function refreshGroupAssignments()
         local savedZone = TP.savedAssignments and TP.savedAssignments[zoneId]
         if type(savedZone) ~= "table" or type(savedZone[mechanicName]) ~= "table" then return end
 
-        if TP.GetMechanicAssignment(zoneId, mechanicName) then
-            TP.AssignRoleAssignedMechanic(zoneId, mechanicName, true, true)
-        else
-            local mechPositions = TP.GetMechanicPositions(zoneId, mechanicName)
-            if mechPositions then TP.AssignToPositions(zoneId, mechanicName, mechPositions, true) end
-        end
+        TP.AssignRoleAssignedMechanic(zoneId, mechanicName, true, true)
         rows = savedZone[mechanicName]
     end
 

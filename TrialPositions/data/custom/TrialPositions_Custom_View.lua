@@ -289,25 +289,6 @@ local function setSelectedCustomMechanicId(UI, trialKey, mechanicId)
     end
 end
 
-local function onCustomMechanicMouseEnter(self)
-    local row = self.tpBinding
-    local palette = row.palette
-    self.rowBg:SetCenterColor(unpack(palette.hoverRow))
-    self.rowBg:SetEdgeColor(unpack(palette.hoverEdge))
-    self.label:SetColor(unpack(palette.hoverText))
-end
-
-local function onCustomMechanicMouseExit(self)
-    local row = self.tpBinding
-    local UI, trialKey, mechanicId = row.UI, row.trialKey, row.mechanicId
-    local palette = row.palette
-    local isSelected = getSelectedCustomMechanicId(UI, trialKey) == mechanicId
-    self.activeMark:SetHidden(not isSelected)
-    self.rowBg:SetCenterColor(unpack(isSelected and palette.activeRow or palette.row))
-    self.rowBg:SetEdgeColor(unpack(isSelected and palette.activeEdge or palette.rowEdge))
-    self.label:SetColor(unpack(isSelected and palette.activeText or palette.text))
-end
-
 local function showCustomAssignment(UI, trialKey, mechanicId, shuffle, unlockOverrides)
     local message = TP.AssignCustomMechanic(trialKey, mechanicId, true,
         shuffle, shuffle, unlockOverrides, UI:ShowsSendButton())
@@ -343,53 +324,9 @@ local function createAssignmentMechanicRow(UI, trialKey, mechanic, y, palette, p
     local active = getSelectedCustomMechanicId(UI, trialKey) == mechanicId
     local title = mechanic.title or "Untitled"
 
-    local button = (pool or UI):AcquireListControl(UI.container, CT_BUTTON, "customAssignmentMechanicRow")
-    button.tpLayoutHeight = 31
-    button.tpPanelWidthMode = "full"
-    button.tpScrollAnchorKey = "custom-row:" .. tostring(trialKey) .. ":" .. tostring(mechanicId)
-    button.tpScrollAnchorY = y
-    button.tpScrollAnchorHeight = 31
-    button:SetAnchor(TOPLEFT, UI.container, TOPLEFT, 0, y)
-    button:SetMouseEnabled(true)
-    if button.SetClickSound then button:SetClickSound("Click") end
-
-    local rowBg = button.rowBg
-    if not rowBg then
-        rowBg = WINDOW_MANAGER:CreateControl(nil, button, CT_BACKDROP)
-        rowBg:SetAnchorFill(button)
-        button.rowBg = rowBg
-    end
-    rowBg:SetCenterColor(unpack(active and palette.activeRow or palette.row))
-    rowBg:SetEdgeColor(unpack(active and palette.activeEdge or palette.rowEdge))
-    rowBg:SetEdgeTexture(nil, 1, 1, 1)
-
-    local activeMark = button.activeMark
-    if not activeMark then
-        activeMark = WINDOW_MANAGER:CreateControl(nil, button, CT_BACKDROP)
-        button.activeMark = activeMark
-        activeMark:SetDimensions(3, 20)
-        activeMark:SetAnchor(LEFT, button, LEFT, 1, 0)
-    end
-    activeMark:SetCenterColor(unpack(palette.activeMark))
-    activeMark:SetEdgeColor(unpack(palette.activeMark))
-    activeMark:SetHidden(not active)
-
-    local label = button.label
-    if not label then
-        label = WINDOW_MANAGER:CreateControl(nil, button, CT_LABEL)
-        button.label = label
-    end
-    if label.ClearAnchors then label:ClearAnchors() end
-    label:SetAnchor(TOPLEFT, button, TOPLEFT, 12, 0)
-    label:SetAnchor(BOTTOMRIGHT, button, BOTTOMRIGHT, active and UI:AssignmentTitleRightInset() or -6, 0)
-    TP.SetListFont(label, customThemedFont("BOLD_FONT", 15))
-    if label.SetWrapMode and TEXT_WRAP_MODE_ELLIPSIS then
-        label:SetWrapMode(TEXT_WRAP_MODE_ELLIPSIS)
-    end
-    label:SetText("•  " .. title)
-    label:SetColor(unpack(active and palette.activeText or palette.text))
-    label:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
-    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
+    local button, binding = UI:CreateAssignmentTitleRow(pool, "customAssignmentMechanicRow",
+        "custom-row:" .. tostring(trialKey) .. ":" .. tostring(mechanicId),
+        y, title, active, palette, onCustomMechanicMouseUp)
 
     if active and UI.ShowAssignmentChatAction then
         UI:ShowAssignmentShuffleAction(button, function(mouseButton)
@@ -401,139 +338,11 @@ local function createAssignmentMechanicRow(UI, trialKey, mechanic, y, palette, p
         end, palette)
     end
 
-    local binding = button.tpBinding
-    if not binding then
-        binding = {}
-        button.tpBinding = binding
-        button:SetHandler("OnMouseEnter", onCustomMechanicMouseEnter)
-        button:SetHandler("OnMouseExit", onCustomMechanicMouseExit)
-        button:SetHandler("OnMouseUp", onCustomMechanicMouseUp)
-    end
     binding.UI = UI
     binding.trialKey = trialKey
     binding.mechanicId = mechanicId
     binding.palette = palette
     return button
-end
-
-local function getCustomRequiredRoleInfo(role)
-    role = normalizeRequiredRole(role)
-    if role == "tank" then return LFG_ROLE_TANK, ROLE_LABELS.tank end
-    if role == "healer" then return LFG_ROLE_HEAL, ROLE_LABELS.healer end
-    if role == "dps" then return LFG_ROLE_DPS, ROLE_LABELS.dps end
-    return nil, ROLE_LABELS.any
-end
-
-local function formatCustomManualCandidate(UI, candidate, role)
-    local requiredRoleId, requiredRoleLabel = getCustomRequiredRoleInfo(role)
-    return UI:FormatManualAssignmentCandidate(candidate, requiredRoleId, requiredRoleLabel)
-end
-
-local function onCustomSlotMouseDown(control, mouseButton)
-    local row = control.tpBinding
-    if not row.assignment then return end
-    if row.readOnly then return end
-    local UI, dragContextKey, trialKey = row.UI, row.dragContextKey, row.trialKey
-    local mechanicId, slotIndex, assignedName = row.mechanicId, row.slotIndex, row.assignedName
-    if mouseButton == MOUSE_BUTTON_INDEX_LEFT and assignedName ~= MISSING then
-        UI:BeginAssignmentDrag(control, dragContextKey, "custom",
-            nil, nil, trialKey, mechanicId, slotIndex,
-            assignedName)
-    end
-end
-
-local function onCustomSlotMouseUp(control, mouseButton, upInside)
-    local row = control.tpBinding
-    if not row.assignment then return end
-    if row.readOnly then return end
-    local UI, trialKey, mechanicId = row.UI, row.trialKey, row.mechanicId
-    local slotIndex, assignedName, assignment = row.slotIndex, row.assignedName, row.assignment
-    local definition, positionName, requiredRoleName = row.definition, row.positionName, row.requiredRoleName
-    local mechanic = row.mechanic
-    if UI:FinishAssignmentDrag(control, mouseButton) then return end
-    if not upInside then return end
-    if assignedName == MISSING then
-        if mouseButton ~= MOUSE_BUTTON_INDEX_LEFT and mouseButton ~= MOUSE_BUTTON_INDEX_RIGHT then return end
-        local entries = {}
-        for _, candidate in ipairs(TP.GetManualAssignmentCandidates()) do
-            local candidateName = candidate.name
-            local candidateLabel, tone = formatCustomManualCandidate(UI, candidate, definition.role)
-            table.insert(entries, {
-                label = candidateLabel,
-                tone = tone,
-                callback = function()
-                    TP.OverrideCustomAssignment(trialKey, mechanicId, slotIndex, candidateName, true)
-                end,
-            })
-        end
-        UI:ShowPlayerAssignmentDropdown(control, nil, entries)
-    elseif mouseButton == MOUSE_BUTTON_INDEX_RIGHT then
-        local currentAssignments = ensureAssignmentTable(trialKey, mechanic)
-        local positions = {}
-        for targetIndex, targetDefinition in ipairs(mechanic.positions or {}) do
-            local targetRoleId, targetRoleLabel = getCustomRequiredRoleInfo(targetDefinition.role)
-            local targetAssignment = currentAssignments[targetIndex]
-            positions[#positions + 1] = {
-                index = targetIndex,
-                name = targetDefinition.name,
-                requiredRoleId = targetRoleId,
-                requiredRoleLabel = targetRoleLabel,
-                locked = targetAssignment and targetAssignment.locked == true or false,
-                playerName = targetAssignment and targetAssignment.name or nil,
-            }
-        end
-        local currentRoleIdForSlot, currentRoleLabelForSlot = getCustomRequiredRoleInfo(definition.role)
-
-        UI:ShowAssignmentPlayerContextMenu({
-            playerName = assignedName,
-            positionName = positionName,
-            positionIndex = slotIndex,
-            anchorControl = control,
-            currentLocked = assignment.locked == true,
-            currentRequiredRoleId = currentRoleIdForSlot,
-            currentRequiredRoleLabel = currentRoleLabelForSlot,
-            positions = positions,
-            onLockChanged = function(locked)
-                TP.SetCustomAssignmentLock(trialKey, mechanicId, slotIndex, locked)
-            end,
-            onRemove = function()
-                TP.ClearCustomAssignment(trialKey, mechanicId, slotIndex)
-            end,
-            onAssign = function(targetIndex)
-                TP.OverrideCustomAssignment(trialKey, mechanicId, targetIndex, assignedName, true)
-            end,
-            onReplace = function(candidateName)
-                TP.OverrideCustomAssignment(trialKey, mechanicId, slotIndex, candidateName, true)
-            end,
-        })
-    elseif mouseButton == MOUSE_BUTTON_INDEX_LEFT then
-        local currentUnitTag = TP.GetUnitTagByName(assignedName)
-        if currentUnitTag then
-            TP.StartWhisperAssignment(assignedName, positionName)
-        else
-            TP.NotifyWarning("TP-GROUP-002")
-        end
-    end
-end
-
-local function onCustomSlotMouseEnter(control)
-    local row = control.tpBinding
-    if not row.assignment then return end
-    local UI, readOnly = row.UI, row.readOnly
-    local slotIndex = row.slotIndex
-    local palette, baseColor = row.palette, row.baseColor
-    local isDropTarget = not readOnly and UI:TrackAssignmentDragTarget(control,
-        row.dragContextKey,
-        slotIndex, palette, baseColor)
-    if not isDropTarget then control:SetColor(unpack(palette.hoverText)) end
-end
-
-local function onCustomSlotMouseExit(control)
-    local row = control.tpBinding
-    if not row.assignment then return end
-    local UI, readOnly, baseColor = row.UI, row.readOnly, row.baseColor
-    if not readOnly then UI:ClearAssignmentDragTarget(control, baseColor) end
-    control:SetColor(unpack(baseColor))
 end
 
 local function createCustomAssignmentPositionLabel(UI, trialKey, mechanic, slotIndex, assignment, y, palette, largeText, readOnly, parentOverride, poolKeyOverride, compactRoleLabels, poolUI)
@@ -545,36 +354,14 @@ local function createCustomAssignmentPositionLabel(UI, trialKey, mechanic, slotI
     local labelPoolKey = poolKeyOverride
         or (largeText and "customAssignmentPositionLabel" or "customOrganizerPositionLabel")
     local labelParent = parentOverride or UI.container
-    local label = (poolUI or UI):AcquireListControl(labelParent, CT_LABEL, labelPoolKey)
-    label.tpScrollAnchorKey = "custom-position:" .. tostring(trialKey)
-        .. ":" .. tostring(mechanicId) .. ":" .. tostring(slotIndex)
-    label.tpScrollAnchorY = y
-    label.tpScrollAnchorHeight = largeText and 23 or 18
-
-    local leftInset = parentOverride and 48 or 25
-    label:SetAnchor(TOPLEFT, labelParent, TOPLEFT, leftInset, y)
-    local font = customThemedFont("MEDIUM_FONT", largeText and 14 or 12)
-
-    local rowHeight = largeText and 23 or 18
-    local desiredWidth, baseColor = UI:UpdateAssignmentLabel(label, assignment,
-        assignedName, positionName, requiredRoleName, palette, font, rowHeight, compactRoleLabels == true, true)
-    if parentOverride then
-        label:SetDimensions(math.min(desiredWidth, 540), rowHeight)
-    else
-        UI:RegisterAdaptiveAssignmentLabel(label, desiredWidth, rowHeight)
-    end
-    label:SetMouseEnabled(true)
-
+    local label, baseColor = UI:CreateAssignmentSlotLabel(labelParent, poolUI, labelPoolKey,
+        "custom-position:" .. tostring(trialKey) .. ":" .. tostring(mechanicId) .. ":" .. tostring(slotIndex),
+        y, parentOverride and 48 or 25, largeText and 23 or 18,
+        customThemedFont("MEDIUM_FONT", largeText and 14 or 12),
+        assignment, assignedName, positionName, requiredRoleName, palette, compactRoleLabels == true,
+        parentOverride and 540 or nil)
     local dragContextKey = not readOnly and ("custom:" .. tostring(trialKey) .. ":" .. tostring(mechanicId))
-    local binding = label.tpBinding
-    if not binding then
-        binding = {}
-        label.tpBinding = binding
-        label:SetHandler("OnMouseDown", onCustomSlotMouseDown)
-        label:SetHandler("OnMouseUp", onCustomSlotMouseUp)
-        label:SetHandler("OnMouseEnter", onCustomSlotMouseEnter)
-        label:SetHandler("OnMouseExit", onCustomSlotMouseExit)
-    end
+    local binding = UI:BindAssignmentSlot(label, "custom")
     binding.UI = UI
     binding.readOnly = readOnly
     binding.dragContextKey = dragContextKey

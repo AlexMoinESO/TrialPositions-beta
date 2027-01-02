@@ -96,7 +96,160 @@ function TP.BuildShuffleAssignmentMap(slotIndexes, candidates, previousNames, ca
     return result, assignedCount
 end
 
-function TP.ApplyManualAssignmentSwap(assignments, positionIndex, normalizedName)
+-- Role IDs are an interface to the roster; Any is an add-on-only role.
+function TP.AssignmentRoleId(role)
+    if role == "tank" then return LFG_ROLE_TANK end
+    if role == "healer" then return LFG_ROLE_HEAL end
+    if role == "dps" then return LFG_ROLE_DPS end
+    if role == TP.ASSIGNMENT_ROLE_ANY then return TP.ASSIGNMENT_ROLE_ANY end
+end
+
+function TP.AssignmentRoleMatches(requiredRole, actualRole)
+    return requiredRole == TP.ASSIGNMENT_ROLE_ANY or requiredRole == actualRole
+end
+
+local function setPlacement(row, member, locked)
+    row.name = member and member.name or "@Missing"
+    row.assignedRole = member and member.role or nil
+    row.manual = member ~= nil and locked == true
+    row.locked = row.manual
+    row.override = nil
+end
+
+-- Mutates only the supplied rows. Persistence, notices and UI belong to callers.
+-- The roster snapshot is read-only. Nil means the player is browsing without a group.
+function TP.AssignRosterSlots(rows, roles, snapshot, options)
+    local shuffle = options.shuffle == true
+    local keepLocks = options.keepLocks ~= false
+    local avoidPrevious = shuffle and options.avoidPrevious == true
+    if not snapshot then
+        for _, row in ipairs(rows) do
+            if shuffle then setPlacement(row, nil)
+            elseif not keepLocks then row.manual, row.locked = false, false end
+        end
+        return rows, false
+    end
+
+    local fixed, flexible, used, previous = {}, {}, {}, {}
+    local duplicates = false
+    for i, row in ipairs(rows) do
+        previous[i] = row.name
+        if roles[i] == TP.ASSIGNMENT_ROLE_ANY then
+            flexible[#flexible + 1] = i
+        else
+            fixed[#fixed + 1] = i
+        end
+    end
+    local function retain(i)
+        local row = rows[i]
+        local member = snapshot.byName[row.name]
+        local pinned = keepLocks and row.locked == true
+        local manual = not shuffle and row.manual == true
+        if member and used[member.name] then duplicates = true end
+        if member and not used[member.name] and (pinned or manual
+            or (not shuffle and (not member.roleId or TP.AssignmentRoleMatches(roles[i], member.roleId)))) then
+            used[member.name] = true
+            row.assignedRole = member.role or row.assignedRole
+            if not keepLocks then row.manual, row.locked = false, false end
+        else
+            setPlacement(row, nil)
+        end
+    end
+    -- Explicit locks win over automatic placements. Automatic Any placements
+    -- are released until all fixed role slots have had their opportunity.
+    for i, row in ipairs(rows) do
+        if keepLocks and row.locked then retain(i) end
+    end
+    for _, i in ipairs(fixed) do
+        if not (keepLocks and rows[i].locked) then retain(i) end
+    end
+    for _, i in ipairs(flexible) do
+        local row = rows[i]
+        if not (keepLocks and row.locked) then
+            if not shuffle and row.manual then retain(i)
+            else setPlacement(row, nil) end
+        end
+    end
+
+    local players = shuffle and snapshot.players or snapshot.onlineFirstPlayers
+    local function fill(slots, preservePrevious)
+        local open, candidates = {}, {}
+        for _, i in ipairs(slots) do
+            if rows[i].name == "@Missing" then open[#open + 1] = i end
+        end
+        if #open == 0 then return end
+        for _, member in ipairs(players) do
+            if member.roleId and not used[member.name] then candidates[#candidates + 1] = member end
+        end
+        local function place(i, member)
+            setPlacement(rows[i], member)
+            if member then used[member.name] = true end
+        end
+        local function matches(i, member)
+            return TP.AssignmentRoleMatches(roles[i], member.roleId)
+        end
+        if avoidPrevious then
+            local matched = TP.BuildShuffleAssignmentMap(open, candidates, previous, matches)
+            for _, i in ipairs(open) do place(i, matched[i]) end
+            return
+        end
+        if shuffle then
+            TP.ShuffleTable(candidates)
+        elseif preservePrevious then
+            for _, i in ipairs(open) do
+                local member = snapshot.byName[previous[i]]
+                if member and member.roleId and not used[member.name] then place(i, member) end
+            end
+        end
+        for _, i in ipairs(open) do
+            if rows[i].name == "@Missing" then
+                for _, member in ipairs(candidates) do
+                    if not used[member.name] and matches(i, member) then
+                        place(i, member)
+                        break
+                    end
+                end
+            end
+        end
+    end
+    fill(fixed, false)
+    fill(flexible, true)
+    return rows, duplicates
+end
+
+-- A deliberate drag can move locked players, but only when both roles fit.
+function TP.MoveAssignmentRows(rows, roles, sourceIndex, targetIndex, name, snapshot)
+    local source, target = rows[sourceIndex], rows[targetIndex]
+    if not source or not target or sourceIndex == targetIndex or name == "@Missing" or source.name ~= name then
+        TP.NotifyWarning("TP-ASSIGN-001")
+        return false
+    end
+    local member = snapshot.byName[name]
+    local displaced = target.name ~= "@Missing" and snapshot.byName[target.name] or nil
+    if not member or (target.name ~= "@Missing" and not displaced) then
+        TP.NotifyWarning("TP-GROUP-002")
+        return false
+    end
+    if not TP.AssignmentRoleMatches(roles[targetIndex], member.roleId)
+        or (displaced and not TP.AssignmentRoleMatches(roles[sourceIndex], displaced.roleId)) then
+        TP.NotifyDragRoleProtection()
+        return false
+    end
+    setPlacement(source, displaced, true)
+    setPlacement(target, member, true)
+    return true
+end
+
+-- Reuse the lock-checked manual swap for both template types, including role metadata.
+function TP.RefreshPlacementRoles(rows, snapshot)
+    for _, row in ipairs(rows) do
+        local member = snapshot.byName[row.name]
+        row.assignedRole = member and member.role or nil
+    end
+end
+
+function TP.ApplyManualAssignmentSwap(assignments, positionIndex, normalizedName, persist)
+    persist = persist ~= false
     local target = assignments[positionIndex]
     if type(target) ~= "table" then
         TP.NotifyWarning("TP-ASSIGN-001")
@@ -140,16 +293,16 @@ function TP.ApplyManualAssignmentSwap(assignments, positionIndex, normalizedName
     local displacedPlayerWillBeUnassigned = false
     if oldIndex == positionIndex then
 
-        target.manual = true
-        target.locked = true
+        target.manual = persist
+        target.locked = persist
     elseif oldIndex then
         local displacedName = target.name or "@Missing"
         assignments[oldIndex].name = displacedName
-        assignments[oldIndex].manual = displacedName ~= "@Missing"
-        assignments[oldIndex].locked = displacedName ~= "@Missing"
+        assignments[oldIndex].manual = persist and displacedName ~= "@Missing"
+        assignments[oldIndex].locked = persist and displacedName ~= "@Missing"
         target.name = normalizedName
-        target.manual = true
-        target.locked = true
+        target.manual = persist
+        target.locked = persist
     else
         local emptyIndex
         for index, assignment in ipairs(assignments) do
@@ -161,17 +314,27 @@ function TP.ApplyManualAssignmentSwap(assignments, positionIndex, normalizedName
 
         if emptyIndex and target.name ~= "@Missing" then
             assignments[emptyIndex].name = target.name
-            assignments[emptyIndex].manual = true
-            assignments[emptyIndex].locked = true
+            assignments[emptyIndex].manual = persist
+            assignments[emptyIndex].locked = persist
         elseif target.name ~= "@Missing" then
             displacedPlayerWillBeUnassigned = true
         end
 
         target.name = normalizedName
-        target.manual = true
-        target.locked = true
+        target.manual = persist
+        target.locked = persist
     end
 
+    -- Recover duplicate saved occupants without preferring an automatic row over a lock.
+    local seen = {[normalizedName] = true}
+    for _, locked in ipairs({true, false}) do
+        for i, row in ipairs(assignments) do
+            if i ~= positionIndex and row.name ~= "@Missing" and (row.locked == true) == locked then
+                if seen[row.name] then setPlacement(row, nil)
+                else seen[row.name] = true end
+            end
+        end
+    end
     return displacedPlayerWillBeUnassigned
 end
 

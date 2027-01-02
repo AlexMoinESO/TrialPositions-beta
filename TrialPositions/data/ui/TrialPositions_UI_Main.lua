@@ -372,7 +372,6 @@ function UI.GetNamedChildSafe(parent, name)
     return parent:GetNamedChild(name)
 end
 
-local getNamedChildSafe = UI.GetNamedChildSafe
 
 if UI.buttons then
     for _, control in ipairs(UI.buttons) do

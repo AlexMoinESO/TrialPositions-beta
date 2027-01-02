@@ -1,5 +1,51 @@
+[2.6.0 Beta 3] — Public Beta — 2027-01-02
+---------------------------------------
+
+CHANGED
+
+- Consolidated DD-only, role-aware and custom assignments into one assignment
+  engine with common role, flexible slot, lock, shuffle and manual swap rules.
+  Knot orders and HoF Execute use the same engine as all other assignments.
+- Centralized encounter definitions, default categories and role definitions.
+  The assignment layout model no longer depends on the UI for import/export.
+- Unified assignment title and player rows, slot interactions, popup rows,
+  dialog controls, child-window frames and selection counting.
+- Reused transfer envelope, marker detection, record splitting and checksum
+  validation across assignment and design imports. Format-specific validation
+  and storage remain separate.
+- Removed redundant assignment strategies, unused legacy methods, duplicate
+  helpers and excessive whitespace. Existing workflows and window layouts
+  are retained.
+
+FIXED
+
+- Automatic Any placements in custom assignments can now move to a newly
+  vacant fixed-role slot before remaining players fill Any.
+- Prevent recycled assignment controls from targeting another template when
+  executing a previously opened player menu.
+- Keep role metadata consistent when performing manual moves and swaps.
+
+COMPATIBILITY
+
+- All 14 trials, all 39 default templates and their encounter categories,
+  stable IDs, position labels and required roles are unchanged from Beta 2.
+- Existing SavedVariables, legacy migrations, TPA BUNDLE;1/2/3, TPCA4 and
+  TPD transfer formats remain supported.
+- Manifest API target remains 101051; AddOnVersion is 23072.
+- Lua 5.1 syntax, Dev Kit checks and simulated regression testing completed.
+  In-game regression testing is still required.
+
 [2.6.0 Beta 2] — Public Beta — 2027-01-02
 ---------------------------------------
+
+ADDED
+
+- Added a default 2 Groups assignment under General in Sanctum Ophidia,
+  with one tank, one healer and four damage dealers in Group 1 and
+  one flexible (Any) slot, one healer and four damage dealers in Group 2.
+- Built-in role-aware assignments now support Any slots. Fixed roles are
+  assigned first; remaining players fill flexible slots. Manual placements
+  and locks are preserved.
 
 FIXED
 
@@ -15,7 +61,7 @@ COMPATIBILITY
 
 - Existing valid TPA / TPCA4 and TPD codes remain supported. The transfer
   versions and SavedVariables schema are unchanged from Beta 1.
-- Manifest API target remains 101051; AddOnVersion is 23069.
+- Manifest API target remains 101051; AddOnVersion is 23071.
 - Rechecked Lua 5.1 syntax, the manifest, API references and simulated
   regression workflows using ESOADDONS_AI_Dev_Kit 1.0.
 - Beta: in-game regression testing is still required.

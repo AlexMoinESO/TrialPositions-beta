@@ -213,16 +213,8 @@ local function getAppearancePalette()
 end
 
 local function createAppearanceLabel(parent, text, x, y, width, height, font, color, alignment, pool, key)
-    local label = pool and pool:AcquireListControl(parent, CT_LABEL, key)
-        or WINDOW_MANAGER:CreateControl(nil, parent, CT_LABEL)
-    label:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
-    label:SetDimensions(width, height)
-    label:SetFont(font or TP.GetThemedFont("MEDIUM_FONT", 13))
-    label:SetText(text or "")
-    label:SetColor(unpack(color or getAppearancePalette().text))
-    label:SetHorizontalAlignment(alignment or TEXT_ALIGN_LEFT)
-    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    return label
+    return TP.UI:CreateDialogLabel(parent, text, x, y, width, height,
+        font or TP.GetThemedFont("MEDIUM_FONT", 13), color or getAppearancePalette().text, alignment, pool, key)
 end
 
 local function setAppearanceButtonState(button, state, palette)
@@ -253,33 +245,9 @@ end
 
 local function createAppearanceButton(parent, text, x, y, width, height, callback, options, pool, key)
     options = options or {}
-    local button = pool and pool:AcquireListControl(parent, CT_BUTTON, key)
-        or WINDOW_MANAGER:CreateControl(nil, parent, CT_BUTTON)
-    button:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
-    button:SetDimensions(width, height)
-    button:SetEnabled(true)
-    button:SetMouseEnabled(true)
-    button:SetAlpha(1)
-    button.tpDisabled = false
-    if button.SetClickSound then button:SetClickSound("Click") end
-
-    local bg = button.bg
-    if not bg then
-        bg = WINDOW_MANAGER:CreateControl(nil, button, CT_BACKDROP)
-        bg:SetAnchorFill(button)
-        bg:SetEdgeTexture(nil, 1, 1, 1)
-        button.bg = bg
-    end
-
-    local label = button.label or WINDOW_MANAGER:CreateControl(nil, button, CT_LABEL)
-    label:ClearAnchors()
-    label:SetAnchor(TOPLEFT, button, TOPLEFT, options.labelInset or 8, 0)
-    label:SetAnchor(BOTTOMRIGHT, button, BOTTOMRIGHT, -(options.rightInset or 6), 0)
-    label:SetFont(options.font or TP.GetThemedFont("MEDIUM_FONT", 13))
-    label:SetText(text or "")
-    label:SetHorizontalAlignment(options.alignment or TEXT_ALIGN_CENTER)
-    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    button.label = label
+    local button = TP.UI:CreateDialogButtonBase(parent, text, x, y, width, height,
+        options.font or TP.GetThemedFont("MEDIUM_FONT", 13), options.alignment,
+        pool, key, {options.labelInset or 8, options.rightInset or 6})
 
     button.tpAppearanceAction = callback
     button.tpAppearanceHandlers = true

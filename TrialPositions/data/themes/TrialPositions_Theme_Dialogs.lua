@@ -27,25 +27,8 @@ local function openThemeTransferWindow(mode, selectedThemes, preparedExportCode,
     if not dialog then
         dialog = TP.UI:CreateChildWindow("TrialPositionsThemeTransferWindow")
         TP.ThemeTransferWindow = dialog
-        dialog:SetDimensions(640, 620)
-        dialog:SetMovable(true)
-        dialog:SetMouseEnabled(true)
-        dialog:SetClampedToScreen(true)
-        dialog:ClearAnchors()
-        dialog:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
-
         local palette = getAppearancePalette()
-        local bg = WINDOW_MANAGER:CreateControl(nil, dialog, CT_BACKDROP)
-        bg:SetAnchorFill(dialog)
-        bg:SetEdgeTexture(nil, 1, 1, 1)
-        dialog.bg = bg
-        local header = WINDOW_MANAGER:CreateControl(nil, dialog, CT_BACKDROP)
-        header:SetAnchor(TOPLEFT, dialog, TOPLEFT, 0, 0)
-        header:SetDimensions(640, 38)
-        header:SetEdgeTexture(nil, 1, 1, 1)
-        dialog.header = header
-        dialog.headerLabel = createAppearanceLabel(header, "SHARE DESIGNS", 14, 0, 612, 38,
-            TP.GetThemedFont("BOLD_FONT", 15), palette.title)
+        TP.UI:InitializeDialogFrame(dialog, "SHARE DESIGNS", 640, 620, 38, TP.GetThemedFont("BOLD_FONT", 15), palette)
         dialog.instruction = createAppearanceLabel(dialog, "", 18, 48, 604, 38,
             TP.GetPlainThemedFont("ZoFontGame"), palette.text)
         dialog.sizeLabel = createAppearanceLabel(dialog, "", 18, 88, 604, 22,
@@ -118,11 +101,7 @@ local function openThemeTransferWindow(mode, selectedThemes, preparedExportCode,
     end
 
     local palette = getAppearancePalette()
-    dialog.header:SetCenterColor(unpack(palette.header or palette.background))
-    dialog.header:SetEdgeColor(unpack(palette.headerEdge or palette.backgroundEdge))
-    dialog.bg:SetCenterColor(unpack(palette.background))
-    dialog.bg:SetEdgeColor(unpack(palette.backgroundEdge))
-    dialog.headerLabel:SetColor(unpack(palette.title))
+    TP.UI:StyleDialogFrame(dialog, palette)
     dialog.instruction:SetColor(unpack(palette.text))
     dialog.sizeLabel:SetColor(unpack(palette.section))
     if TP.UI.StyleEditableField then TP.UI:StyleEditableField(dialog.edit, dialog.editBackdrop, palette, true) end
@@ -193,25 +172,8 @@ openThemeExportPicker = function()
         local suffix = TP.ThemeExportPickerRecoverySerial or ""
         picker = TP.UI:CreateChildWindow("TrialPositionsThemeExportPicker" .. tostring(suffix))
         TP.ThemeExportPickerWindow = picker
-        picker:SetDimensions(640, 620)
-        picker:SetMovable(true)
-        picker:SetMouseEnabled(true)
-        picker:SetClampedToScreen(true)
-        picker:ClearAnchors()
-        picker:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
-
         local palette = getAppearancePalette()
-        picker.bg = WINDOW_MANAGER:CreateControl(nil, picker, CT_BACKDROP)
-        picker.bg:SetAnchorFill(picker)
-        picker.bg:SetEdgeTexture(nil, 1, 1, 1)
-
-        picker.header = WINDOW_MANAGER:CreateControl(nil, picker, CT_BACKDROP)
-        picker.header:SetDimensions(640, 36)
-        picker.header:SetAnchor(TOPLEFT, picker, TOPLEFT, 0, 0)
-        picker.header:SetEdgeTexture(nil, 1, 1, 1)
-        picker.headerLabel = createAppearanceLabel(picker.header, "EXPORT DESIGNS",
-            14, 0, 612, 36, TP.GetPlainThemedFont("ZoFontWinH4"), palette.title)
-
+        TP.UI:InitializeDialogFrame(picker, "EXPORT DESIGNS", 640, 620, 36, TP.GetPlainThemedFont("ZoFontWinH4"), palette)
         picker.instruction = createAppearanceLabel(picker,
             "Select saved [CUSTOM] designs to share. Built-in designs must be copied first.",
             18, 44, 604, 22, TP.GetPlainThemedFont("ZoFontGame"), palette.zoneText)
@@ -336,10 +298,7 @@ openThemeExportPicker = function()
         updateAppearanceButton(record[2].control, item.name, state, false, palette)
     end
     picker.refresh = function()
-        local selectedCount = 0
-        for _, key in ipairs(picker.entries) do
-            if picker.selected[key] then selectedCount = selectedCount + 1 end
-        end
+        local selectedCount = TP.CountSelected(picker.entries, picker.selected)
         for index, record in pairs(picker.virtualList.active) do styleRow(picker.virtualList.rows[index], record) end
         picker.status:SetText(tostring(selectedCount) .. " selected · "
             .. tostring(#picker.entries) .. " custom designs available")
@@ -433,17 +392,8 @@ openThemeOrganizer = function(mode)
     if not manager then
         manager = TP.UI:CreateChildWindow(managerName)
         TP[managerKey] = manager
-        manager:SetDimensions(THEME_MANAGER_WIDTH, THEME_MANAGER_HEIGHT)
-        manager:SetMovable(true); manager:SetClampedToScreen(true)
-        manager:ClearAnchors(); manager:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
-        local bg = WINDOW_MANAGER:CreateControl(nil, manager, CT_BACKDROP)
-        bg:SetAnchorFill(manager); bg:SetEdgeTexture(nil, 1, 1, 1); manager.bg = bg
-        local header = WINDOW_MANAGER:CreateControl(nil, manager, CT_BACKDROP)
-        header:SetAnchor(TOPLEFT, manager, TOPLEFT, 0, 0); header:SetDimensions(THEME_MANAGER_WIDTH, 36)
-        header:SetEdgeTexture(nil, 1, 1, 1); manager.header = header
         local palette = getAppearancePalette()
-        manager.headerLabel = createAppearanceLabel(header, "ORGANIZE CUSTOM DESIGNS", 14, 0, 612, 36,
-            TP.GetPlainThemedFont("ZoFontWinH4"), palette.title)
+        TP.UI:InitializeDialogFrame(manager, "ORGANIZE CUSTOM DESIGNS", THEME_MANAGER_WIDTH, THEME_MANAGER_HEIGHT, 36, TP.GetPlainThemedFont("ZoFontWinH4"), palette)
         manager.instruction = createAppearanceLabel(manager, "Select designs, change their order, or move them to the Bin.",
             18, 44, 604, 24, TP.GetPlainThemedFont("ZoFontGameSmall"), palette.text)
         manager.status = createAppearanceLabel(manager, "", 18, 72, 350, 20,
@@ -610,10 +560,7 @@ openThemeOrganizer = function(mode)
                     updateAppearanceButton(record[1].control, selected and "[x]" or "[ ]",
                         selected and "primary" or "normal", false, p)
                 end
-                local count = 0
-                for _, entry in ipairs(displayEntries) do
-                    if manager.selected[tostring(entry.id)] then count = count + 1 end
-                end
+                local count = TP.CountSelected(displayEntries, manager.selected, function(entry) return tostring(entry.id) end)
                 updateAppearanceButton(manager.selectAllButton, "Select all", "normal",
                     #displayEntries == 0 or count >= #displayEntries, p)
                 updateAppearanceButton(manager.clearButton, "Clear", "normal", count == 0, p)
@@ -724,10 +671,7 @@ openThemeOrganizer = function(mode)
         end
         manager.performPrimary = function()
             local selected = manager.selected or {}
-            local count = 0
-            for _, entry in ipairs(manager.currentEntries or {}) do
-                if selected[tostring(entry.id)] then count = count + 1 end
-            end
+            local count = TP.CountSelected(manager.currentEntries or {}, selected, function(entry) return tostring(entry.id) end)
             if count == 0 then return end
             if manager.mode == "bin" then
 

@@ -146,13 +146,7 @@ local function refreshCheckboxes(window, changedKey)
     end
 end
 
-local function selection_count(entries, selected, by_identity)
-    local count = 0
-    for _, entry in ipairs(entries) do
-        if selected[by_identity and entry or entry.selectionKey] then count = count + 1 end
-    end
-    return count
-end
+local function selectionKey(entry) return entry.selectionKey end
 
 local function capture_list(window)
     local anchors = window.virtualList and window.virtualList.rows or window.rowControls
@@ -243,7 +237,7 @@ local function showExportTrialMenu(anchor)
 
     local function updateSelectionUI(changedEntryKey)
         refreshCheckboxes(picker, changedEntryKey)
-        local count = selection_count(picker.entries, picker.selected)
+        local count = TP.CountSelected(picker.entries, picker.selected, selectionKey)
         selectionLabel:SetText(tostring(count) .. " selected  ·  "
             .. tostring(#picker.entries) .. " available")
         if picker.exportSelectedButton then
@@ -458,7 +452,7 @@ local function showCustomAssignmentBin()
     local function updateSelectionUI(changedEntry)
         refreshCheckboxes(bin, changedEntry)
         local trash = getTrash()
-        local count = selection_count(getTrash(), bin.selected, true)
+        local count = TP.CountSelected(getTrash(), bin.selected)
         status:SetText(tostring(count) .. " selected  ·  " .. tostring(#trash) .. " in Bin")
         if bin.selectAllButton then setCustomButtonEnabled(bin.selectAllButton, #trash > count, palette) end
         if bin.clearButton then setCustomButtonEnabled(bin.clearButton, count > 0, palette) end
@@ -583,7 +577,7 @@ local function showCustomAssignmentBin()
     bin.clearButton = clearSelection
 
     local restoreSelected = createButton(bin, "Restore selected", 276, CHILD_WINDOW_FOOTER_Y, 126, CHILD_WINDOW_FOOTER_HEIGHT, function()
-        local selectedCount = selection_count(getTrash(), bin.selected, true)
+        local selectedCount = TP.CountSelected(getTrash(), bin.selected)
         if selectedCount == 0 then
             TP.NotifyWarning(nil, "Select at least one Bin entry to restore.")
             return
@@ -639,7 +633,7 @@ local function showCustomAssignmentBin()
 
     local deleteSelected
     deleteSelected = createButton(bin, "Delete selected", 412, CHILD_WINDOW_FOOTER_Y, 122, CHILD_WINDOW_FOOTER_HEIGHT, function()
-        local selectedCount = selection_count(getTrash(), bin.selected, true)
+        local selectedCount = TP.CountSelected(getTrash(), bin.selected)
         if selectedCount == 0 then
             TP.NotifyWarning(nil, "Select at least one Bin entry to delete.")
             return
@@ -812,7 +806,7 @@ local function showCustomAssignmentManager()
     end
 
     local function updateSelectionUI(changedEntryKey)
-        local count = selection_count(manager.entries, manager.selected)
+        local count = TP.CountSelected(manager.entries, manager.selected, selectionKey)
         refreshCheckboxes(manager, changedEntryKey)
         manager.selectionLabel:SetText(string.format("Custom: %d / %d selected", count, #manager.entries))
         setCustomButtonEnabled(manager.selectAllButton, #manager.entries > count)
@@ -889,7 +883,7 @@ local function showCustomAssignmentManager()
     end
 
     local function deleteSelected()
-        local selectedCount = selection_count(manager.entries, manager.selected)
+        local selectedCount = TP.CountSelected(manager.entries, manager.selected, selectionKey)
         if selectedCount == 0 then
             disarmDelete()
             TP.NotifyWarning(nil, "Select at least one custom assignment to move to the Bin.")

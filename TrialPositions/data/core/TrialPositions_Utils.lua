@@ -477,8 +477,58 @@ function TP.FormatPositionAssignmentLabel(playerName, positionName, actualRoleLa
         playerName, roleLabel, positionName, requiredRoleText)
 end
 
--- Common text envelope for both transfer formats. Inputs have already passed
--- the caller's format-specific size/type checks. Do not normalize records here.
+-- Both transfer formats share the envelope only; their schemas stay independent.
+local function encode_byte(char)
+    return string.format("%02X", string.byte(char))
+end
+
+local function decode_pair(pair)
+    return string.char(tonumber(pair, 16))
+end
+
+function TP.TransferHexEncode(value)
+    return (tostring(value or ""):gsub(".", encode_byte))
+end
+
+function TP.TransferHexDecode(value)
+    if type(value) ~= "string" or (#value % 2) ~= 0 or value:find("[^%x]") then return nil end
+    return (value:gsub("(%x%x)", decode_pair))
+end
+
+function TP.TransferChecksum(value)
+    local checksum = 0
+    for index = 1, #value do
+        checksum = (checksum * 31 + string.byte(value, index)) % 2147483647
+    end
+    return string.format("%08X", checksum)
+end
+
+function TP.DetectTransferMarker(text)
+    if type(text) ~= "string" then return nil end
+    local prefix = text:sub(1, 128)
+    prefix = prefix:gsub("^\239\187\191", "")
+    prefix = prefix:gsub("^%s*```[%w_-]*%s*", "")
+
+    if prefix:match("^%s*TPD[%sB]") then return "TPD" end
+    if prefix:match("^%s*TPA[%sB]") then return "TPA" end
+    if prefix:match("^%s*TPCA4[%sB]") then return "TPCA4" end
+    return nil
+end
+
+function TP.SplitTransferRecords(text)
+    local records = {}
+    for record in text:gmatch("%S+") do records[#records + 1] = record end
+    return records
+end
+
+function TP.VerifyTransferChecksum(records)
+    local supplied = (records[#records] or ""):match("^CHECK;([%x]+)$")
+    if not supplied or #supplied ~= 8 then return false, "incomplete" end
+    local payload = table.concat(records, "\n", 1, #records - 1)
+    if string.upper(supplied) ~= TP.TransferChecksum(payload) then return false, "checksum" end
+    return true
+end
+
 function TP.NormalizeTransferEnvelope(text)
     text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
     text = text:gsub("\194\160", " ")
@@ -545,4 +595,12 @@ function TP.GetCurrentPlayerTrialZoneId()
     end
 
     return nil
+end
+
+function TP.CountSelected(entries, selected, keyOf)
+    local count = 0
+    for _, entry in ipairs(entries) do
+        if selected[keyOf and keyOf(entry) or entry] then count = count + 1 end
+    end
+    return count
 end

@@ -12,7 +12,6 @@ local splitTrialKey = Model.splitTrialKey
 local findMechanic = Model.findMechanic
 local remapSavedCustomAssignmentsForPositionOrder = Model.remapSavedCustomAssignmentsForPositionOrder
 local NON_TRIALS_KEY, NON_TRIALS_LABEL = TP.NON_TRIALS_KEY, TP.NON_TRIALS_LABEL
-local MISSING = "@Missing"
 
 local function formatCount(count, singular, plural)
     local value = math.max(0, math.floor(tonumber(count) or 0))
@@ -51,16 +50,8 @@ local CREATE_PANEL_LAYOUT = {
 }
 
 local function createLabel(parent, text, x, y, width, height, font, color, alignment, poolUI, poolKey)
-    local label = poolUI and poolUI:AcquireListControl(parent, CT_LABEL, poolKey)
-        or WINDOW_MANAGER:CreateControl(nil, parent, CT_LABEL)
-    label:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
-    label:SetDimensions(width, height)
-    label:SetFont(customPlainFont(font or "ZoFontGame"))
-    label:SetText(text or "")
-    label:SetColor(unpack(color or {1, 1, 1, 1}))
-    label:SetHorizontalAlignment(alignment or TEXT_ALIGN_LEFT)
-    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    return label
+    return TP.UI:CreateDialogLabel(parent, text, x, y, width, height,
+        customPlainFont(font or "ZoFontGame"), color or {1, 1, 1, 1}, alignment, poolUI, poolKey)
 end
 
 local function releaseWindowEditFocus(window)
@@ -184,48 +175,14 @@ local function onDialogMouseUp(control, mouseButton, upInside)
 end
 
 local function createButton(parent, text, x, y, width, height, callback, poolUI, poolKey)
-    local button = poolUI and poolUI:AcquireListControl(parent, CT_BUTTON, poolKey)
-        or WINDOW_MANAGER:CreateControl(nil, parent, CT_BUTTON)
-    button:SetAnchor(TOPLEFT, parent, TOPLEFT, x, y)
-    button:SetDimensions(width, height)
+    local button = TP.UI:CreateDialogButtonBase(parent, text, x, y, width, height,
+        customPlainFont("ZoFontGame"), TEXT_ALIGN_CENTER, poolUI, poolKey)
     if width and width >= 240 then button.tpPanelWidthMode = "full" end
-    button.tpDisabled = false
-
-    button.tpTone = nil
-    button.tpQuiet = nil
-    button.tpDialogContextAction = nil
-
-    if TP.UI and TP.UI.SetButtonEnabled then
-        TP.UI:SetButtonEnabled(button, true)
-    else
-        button:SetEnabled(true)
-        button:SetMouseEnabled(true)
-        button:SetAlpha(1)
-    end
-    local palette = TP.UI and TP.UI:GetPalette() or nil
-    local bg = button.bg
-    if not bg then
-        bg = WINDOW_MANAGER:CreateControl(nil, button, CT_BACKDROP)
-        bg:SetAnchorFill(button)
-        button.bg = bg
-    end
-    bg:SetCenterColor(unpack(palette and palette.row or {0.16, 0.17, 0.20, 1}))
-    bg:SetEdgeColor(unpack(palette and palette.rowEdge or {0.35, 0.37, 0.4, 1}))
-    bg:SetEdgeTexture(nil, 1, 1, 1)
-    if button.SetClickSound then button:SetClickSound("Click") end
-    local label = button.label
-    if not label then
-        label = WINDOW_MANAGER:CreateControl(nil, button, CT_LABEL)
-        button.label = label
-    end
-    if label.ClearAnchors then label:ClearAnchors() end
-    label:SetAnchorFill(button)
-    label:SetFont(customPlainFont("ZoFontGame"))
-    label:SetText(text)
-    label:SetAlpha(1)
-    label:SetHorizontalAlignment(TEXT_ALIGN_CENTER)
-    label:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    label:SetColor(unpack(palette and palette.text or {0.9, 0.92, 0.96, 1}))
+    button.tpTone, button.tpQuiet, button.tpDialogContextAction = nil, nil, nil
+    local palette = TP.UI:GetPalette()
+    button.bg:SetCenterColor(unpack(palette.row))
+    button.bg:SetEdgeColor(unpack(palette.rowEdge))
+    button.label:SetColor(unpack(palette.text))
 
     button.tpDialogAction = callback
     if not button.tpDialogHandlers then
@@ -255,36 +212,8 @@ local function applyWindowPalette(window, titleText, windowWidth, windowHeight)
     windowWidth = tonumber(windowWidth) or CHILD_WINDOW_WIDTH
     windowHeight = tonumber(windowHeight) or CHILD_WINDOW_HEIGHT
     window:SetHidden(true)
-    window:SetDimensions(windowWidth, windowHeight)
-    window:SetMovable(true)
-    window:SetMouseEnabled(true)
-    window:SetClampedToScreen(true)
-    window:ClearAnchors()
-    window:SetAnchor(CENTER, GuiRoot, CENTER, 0, 0)
-
-    local bg = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
-    bg:SetAnchorFill(window)
-    if TP.UI and TP.UI.SetBackdropPalette then
-        TP.UI:SetBackdropPalette(bg, palette.background, palette.backgroundEdge)
-    else
-        bg:SetCenterColor(unpack(palette.background))
-        bg:SetEdgeColor(unpack(palette.backgroundEdge))
-    end
-    bg:SetEdgeTexture(nil, 1, 1, 1)
-    window.bg = bg
-
-    local header = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
-    header:SetDimensions(windowWidth, 36)
-    header:SetAnchor(TOPLEFT, window, TOPLEFT, 0, 0)
-    if TP.UI and TP.UI.SetBackdropPalette then
-        TP.UI:SetBackdropPalette(header, palette.header, palette.headerEdge)
-    else
-        header:SetCenterColor(unpack(palette.header))
-        header:SetEdgeColor(unpack(palette.headerEdge))
-    end
-    header:SetEdgeTexture(nil, 1, 1, 1)
-    window.header = header
-    window.headerLabel = createLabel(header, titleText, 14, 0, windowWidth - 28, 36, "ZoFontWinH4", palette.title)
+    TP.UI:InitializeDialogFrame(window, titleText, windowWidth, windowHeight, 36,
+        customPlainFont("ZoFontWinH4"), palette)
 
     local footerDivider = WINDOW_MANAGER:CreateControl(nil, window, CT_BACKDROP)
     footerDivider:SetDimensions(windowWidth - (CHILD_WINDOW_MARGIN * 2), 1)
@@ -318,15 +247,7 @@ local function refreshWindowPalette(window, titleText, windowWidth, windowHeight
         return
     end
 
-    if TP.UI and TP.UI.SetBackdropPalette then
-        TP.UI:SetBackdropPalette(window.bg, palette.background, palette.backgroundEdge)
-        TP.UI:SetBackdropPalette(window.header, palette.header, palette.headerEdge)
-    else
-        window.bg:SetCenterColor(unpack(palette.background))
-        window.bg:SetEdgeColor(unpack(palette.backgroundEdge))
-        window.header:SetCenterColor(unpack(palette.header))
-        window.header:SetEdgeColor(unpack(palette.headerEdge))
-    end
+    TP.UI:StyleDialogFrame(window, palette)
     window.header:SetDimensions(windowWidth, 36)
     if window.footerDivider then
         window.footerDivider:SetDimensions(windowWidth - (CHILD_WINDOW_MARGIN * 2), 1)

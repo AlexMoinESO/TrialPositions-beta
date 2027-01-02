@@ -2,7 +2,7 @@
 TrialPositions = TrialPositions or {}
 local TP = TrialPositions
 
-local RELEASE_VERSION = "2.6.0 Beta 2"
+local RELEASE_VERSION = "2.6.0 Beta 3"
 local DISPLAY_VERSION = RELEASE_VERSION:gsub("^(%d+%.%d+)%.0(.*)$", "%1%2")
 local BUILD_CHANNEL = "Stable"
 if RELEASE_VERSION:match(" Beta$") or RELEASE_VERSION:match(" Beta %d+$") then
@@ -35,6 +35,8 @@ end
 local REQUIRED_ADDON_FUNCTIONS = {
     "SetPreferredPlayerRole",
     "NormalizeAssignmentRow",
+    "AssignRosterSlots",
+    "MoveAssignmentRows",
     "ResetTrialNameCache",
     "GetTrialDisplayName",
     "SafeIdCounter",
@@ -53,14 +55,10 @@ local REQUIRED_ADDON_FUNCTIONS = {
     "GetCustomTrialKeyForZone",
     "ClearAllPlayerAssignments",
     "GetTrialData",
-    "GetMechanicAssignmentStrategy",
     "GetMechanicAssignment",
-    "AssignKnotAssignments",
-    "AssignHoFAssignments",
     "AssignRoleAssignedMechanic",
     "GetMechanicPositions",
     "MigrateBuiltInAssignments",
-    "AssignToPositions",
     "InitializeCustomAssignments",
     "InitializeSettings",
     "OpenSettings",
