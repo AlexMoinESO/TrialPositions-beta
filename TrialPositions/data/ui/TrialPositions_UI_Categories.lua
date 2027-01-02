@@ -445,7 +445,7 @@ end
 
 function UI:ShowAssignmentHeadingMenu(anchor, parent, key, selected, callback, start)
     local groups = self:OrganizerGroups(key)
-    local entries = {{header = true, label = "Category"}}
+    local entries = {}
     start = start or 1
     local function page(label, index)
         entries[#entries + 1] = {label = label, callback = function()

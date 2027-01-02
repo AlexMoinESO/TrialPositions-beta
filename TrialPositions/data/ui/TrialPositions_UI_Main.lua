@@ -608,7 +608,6 @@ function UI:ApplyOpacity()
     if self.playerAssignmentMenu and not self.playerAssignmentMenu:IsHidden() then
         self.playerAssignmentMenu:SetAlpha(1)
         self:SetWindowSurfaceOpacity(self.playerAssignmentMenu.bg, palette.background, palette.backgroundEdge)
-        self:SetWindowSurfaceOpacity(self.playerAssignmentMenu.header, palette.header, palette.headerEdge)
     end
     if self.assignmentChatTooltip and not self.assignmentChatTooltip:IsHidden() then
         self.assignmentChatTooltip:SetAlpha(1)

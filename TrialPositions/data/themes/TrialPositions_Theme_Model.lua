@@ -256,6 +256,21 @@ local function getPaletteToCopy()
     return copyPalette(TP.UI:GetPalette())
 end
 
+local THEME_NAME_MAX_BYTES = 40
+
+-- Keep the distinguishing suffix inside the transfer format's byte limit.
+-- The caller owns the set and records each accepted name.
+local function uniqueNameFromSet(baseName, used)
+    if not used[string.lower(baseName)] then return baseName end
+    local suffix = 2
+    while true do
+        local suffixText = string.format(" (%d)", suffix)
+        local candidate = TP.TrimText(baseName, THEME_NAME_MAX_BYTES - #suffixText) .. suffixText
+        if not used[string.lower(candidate)] then return candidate end
+        suffix = suffix + 1
+    end
+end
+
 local function makeUniqueName(baseName, excludedId)
     local used = {}
     local workingSV = getWorkingSV()
@@ -266,13 +281,7 @@ local function makeUniqueName(baseName, excludedId)
             used[string.lower(preset.name)] = true
         end
     end
-    if not used[string.lower(baseName)] then return baseName end
-    local suffix = 2
-    while true do
-        local candidate = string.format("%s (%d)", baseName, suffix)
-        if not used[string.lower(candidate)] then return candidate end
-        suffix = suffix + 1
-    end
+    return uniqueNameFromSet(baseName, used)
 end
 
 refreshCustomControls = function()
@@ -289,7 +298,7 @@ function TP.CreateCustomThemePreset()
         TP.NotifyWarning(nil, "Enter a name for the new custom theme first.")
         return
     end
-    name = TP.TrimText(name, 40)
+    name = TP.TrimText(name, THEME_NAME_MAX_BYTES)
 
     local sv = beginThemeEdit()
     if not sv then return end
@@ -331,7 +340,7 @@ function TP.RenameSelectedCustomTheme()
         TP.NotifyWarning(nil, "Enter the new theme name first.")
         return
     end
-    name = TP.TrimText(name, 40)
+    name = TP.TrimText(name, THEME_NAME_MAX_BYTES)
     local selectedId = tostring(selected.id)
 
     pushThemeUndo()
@@ -394,5 +403,7 @@ TP.ThemeModel = {
     BUILT_IN_THEMES = BUILT_IN_THEMES,
     clampColor = clampColor,
     makeUniqueName = makeUniqueName,
+    uniqueNameFromSet = uniqueNameFromSet,
+    NAME_MAX_BYTES = THEME_NAME_MAX_BYTES,
     setActiveTheme = setActiveTheme,
 }

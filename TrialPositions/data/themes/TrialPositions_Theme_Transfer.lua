@@ -6,6 +6,8 @@ local Model = TP.ThemeModel
 local apply_theme_change = Model.apply_theme_change
 local isThemeRecord = Model.isThemeRecord
 local findCustomThemeIn = Model.findCustomThemeIn
+local uniqueNameFromSet = Model.uniqueNameFromSet
+local THEME_NAME_MAX_BYTES = Model.NAME_MAX_BYTES
 
 local TPD_TRANSFER_MAX_CHARS = TP.TPA_TRANSFER_LIMITS and TP.TPA_TRANSFER_LIMITS.maxChars or 28000
 local TPD_IMPORT_EDIT_MAX_CHARS = TPD_TRANSFER_MAX_CHARS + 1
@@ -51,7 +53,7 @@ local function resolveTPDExportSelection(selection, sv)
     if kind == "custom" then
         local preset = findCustomThemeIn(sv, id)
         if preset and type(preset.colors) == "table" then
-            return TP.TrimText(preset.name or "Custom design", 40), preset.colors
+            return TP.TrimText(preset.name or "Custom design", THEME_NAME_MAX_BYTES), preset.colors
         end
     end
     return nil, "A selected custom design no longer exists. Refresh the Appearance window and try again."
@@ -133,8 +135,9 @@ function TP.ExportCustomThemes(selections)
         if not name or type(colors) ~= "table" then
             return nil, name or "The selected design could not be read."
         end
-        name = TP.TrimText(name, 40)
-        if name == "" then return nil, "A selected design has no valid name." end
+        if name == "" or not TP.UTF8CharacterCount(name) then
+            return nil, "A selected design has no valid name."
+        end
         lines[#lines + 1] = "THEME;" .. tpdHexEncode(name)
 
         local exported = {}
@@ -147,7 +150,7 @@ function TP.ExportCustomThemes(selections)
                 local channels = {}
                 for channel = 1, 4 do
                     local value = tonumber(color[channel])
-                    if channel == 4 and value == nil then value = 1 end
+                    if channel == 4 and color[channel] == nil then value = 1 end
                     if not value or value ~= value or value < 0 or value > 1 then
                         return nil, "The selected design contains an invalid color value: " .. key
                     end
@@ -247,11 +250,12 @@ local function parseTPDCode(code)
     while index < #lines do
         local nameHex = (lines[index] or ""):match("^THEME;([%x]+)$")
         local decodedName = nameHex and tpdHexDecode(nameHex) or nil
-        if not decodedName then
+        if not decodedName or #decodedName > THEME_NAME_MAX_BYTES
+            or decodedName:find("[|%c]") or not TP.UTF8CharacterCount(decodedName) then
             return nil, "The TPD bundle contains an invalid design name."
         end
-        local name = TP.TrimText(decodedName, 40)
-        if name == "" or #decodedName > 40 then
+        local name = TP.TrimText(decodedName, THEME_NAME_MAX_BYTES)
+        if name == "" then
             return nil, "The TPD bundle contains an invalid design name."
         end
         index = index + 1
@@ -327,11 +331,7 @@ function TP.ImportCustomThemes(code)
             stagedNextId = stagedNextId + 1
         until not used_ids[id]
         used_ids[id] = true
-        local safeName, suffix = incoming.name, 2
-        while used_names[string.lower(safeName)] do
-            safeName = string.format("%s (%d)", incoming.name, suffix)
-            suffix = suffix + 1
-        end
+        local safeName = uniqueNameFromSet(incoming.name, used_names)
         used_names[string.lower(safeName)] = true
         stagedThemes[#stagedThemes + 1] = {id = id, name = safeName, colors = incoming.colors}
         importedNames[#importedNames + 1] = safeName

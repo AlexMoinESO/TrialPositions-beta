@@ -742,8 +742,8 @@ local function showCustomAssignmentManager()
     prepareStandardChildWindow(manager, "ORGANIZE ASSIGNMENTS")
     applySavedWindowOpacity(manager)
 
-    local listTop = CHILD_WINDOW_LIST_TOP + 26
-    local listHeight = CHILD_WINDOW_LIST_HEIGHT - 26
+    local listTop = CHILD_WINDOW_LIST_TOP + 36
+    local listHeight = CHILD_WINDOW_LIST_HEIGHT - 36
     local scrollOk, scrollError = ensureDialogScrollContainer(
         manager, "TrialPositionsCustomManagerScrollViewport", CHILD_WINDOW_MARGIN, listTop,
         CHILD_WINDOW_CONTENT_WIDTH, listHeight)
@@ -769,23 +769,24 @@ local function showCustomAssignmentManager()
     local function tool(label, x, y, width, poolKey)
         return keep(createButton(manager, label, x, y, width, 28, function() end, ui, poolKey))
     end
-    local trialButton = tool("", 18, 40, 252, "organizerTrial")
-    local hint = keep(createLabel(manager, "↑ / ↓   Move within and between categories",
-        282, 39, 340, 16, "ZoFontGameSmall", palette.text, nil, ui, "organizerHint"))
-    keep(createLabel(manager, "Right-click custom headings or assignments for options.",
-        282, 53, 340, 16, "ZoFontGameSmall", palette.section, nil, ui, "organizerContextHint"))
-    manager.selectionLabel = keep(createLabel(manager, "", 18, 72, 420, 22,
-        "ZoFontGameSmall", palette.section, nil, ui, "customOrganizerSelectionLabel"))
+    local toolbarY = 44
+    local trialButton = tool("", 18, toolbarY, 252, "organizerTrial")
+    manager.selectionLabel = keep(createLabel(manager, "", 282, toolbarY, 160, 28,
+        "ZoFontGameSmall", palette.section, TEXT_ALIGN_RIGHT, ui, "customOrganizerSelectionLabel"))
     manager.selectAllButton, manager.clearButton = createSelectionToolbarButtons(manager,
-        function() end, function() end, ui, "customOrganizerSelectAllButton", "customOrganizerClearButton")
+        function() end, function() end, ui, "customOrganizerSelectAllButton", "customOrganizerClearButton", toolbarY)
+    -- Separate the guidance from the action bar, so it never hugs the selection buttons.
+    local hint = keep(createLabel(manager,
+        "↑ / ↓  Move within or between categories   ·   Right-click custom headings or assignments",
+        18, 84, CHILD_WINDOW_CONTENT_WIDTH, 22, "ZoFontGameSmall", palette.section, nil, ui, "organizerHint"))
     keep(manager.selectAllButton)
     keep(manager.clearButton)
     -- Fixed column labels remain visible as the virtualized trial list scrolls.
-    keep(createLabel(manager, "Category / Assignment", 26, 100, 370, 26,
+    keep(createLabel(manager, "Category / Assignment", 26, 110, 370, 26,
         "ZoFontGameSmall", palette.section, nil, ui, "organizerColumnName"))
-    keep(createLabel(manager, "Visibility", 442, 100, 82, 26,
+    keep(createLabel(manager, "Visibility", 442, 110, 82, 26,
         "ZoFontGameSmall", palette.section, TEXT_ALIGN_CENTER, ui, "organizerColumnVisibility"))
-    keep(createLabel(manager, "Order", 526, 100, 86, 26,
+    keep(createLabel(manager, "Order", 526, 110, 86, 26,
         "ZoFontGameSmall", palette.section, TEXT_ALIGN_CENTER, ui, "organizerColumnOrder"))
     local edit = keep(Dialogs.createEditBox(manager, "", 18, CHILD_WINDOW_FOOTER_Y, 192, 28, 32,
         ui, "organizerHeadingBg", "organizerHeadingInput"))
@@ -813,7 +814,7 @@ local function showCustomAssignmentManager()
     local function updateSelectionUI(changedEntryKey)
         local count = selection_count(manager.entries, manager.selected)
         refreshCheckboxes(manager, changedEntryKey)
-        manager.selectionLabel:SetText(tostring(count) .. " of " .. tostring(#manager.entries) .. " custom assignments selected")
+        manager.selectionLabel:SetText(string.format("Custom: %d / %d selected", count, #manager.entries))
         setCustomButtonEnabled(manager.selectAllButton, #manager.entries > count)
         setCustomButtonEnabled(manager.clearButton, count > 0)
         setCustomButtonEnabled(manager.deleteButton, count > 0)
@@ -983,12 +984,11 @@ local function showCustomAssignmentManager()
                 local function headingMenu()
                     disarmDelete()
                     local choices = {
-                        {header = true, label = "Assignments move to General."},
-                        {label = "Delete heading", tone = "danger", callback = function()
+                        {label = "Delete heading · move assignments to General", tone = "danger", callback = function()
                             changeRow(item, "delete", item.groupName)
                         end},
                     }
-                    ui:ShowThemedMenu(row, choices, {parentWindow = manager, width = 300})
+                    ui:ShowThemedMenu(row, choices, {parentWindow = manager, width = 360})
                 end
                 row = rowButton(item.groupName, 10, 326, headingMenu, "organizerCustomSection")
                 row.tpDialogContextAction = headingMenu

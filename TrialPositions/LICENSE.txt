@@ -9,14 +9,15 @@ This Add-on is not created by, affiliated with, or sponsored by ZeniMax Media In
 Official ZOS Add-on Terms:
 https://account.elderscrollsonline.com/en-us/add-on-terms
 
-2. COPYRIGHT, ATTRIBUTION AND INSPIRATION
+2. COPYRIGHT, ATTRIBUTION AND ACKNOWLEDGEMENTS
 
-The original author and creator of TrialPositions is @AlexMoin.
+The original author and creator of TrialPositions is @AlexMoin. TrialPositions was developed with AI assistance.
 
-TrialPositions was developed with AI assistance. The following projects served as inspiration:
+Special thanks and acknowledgements:
 
-- DDPositions — by @Konten: Overall concept of trial-position assignments and their organisation.
-- DebuffTracker — by @SkullElf: Visual design, colour palette and general UI presentation.
+- @Blisk7: Beta testing, valuable feedback and great ideas that help shape the development of TrialPositions.
+- DDPositions — by @Konten: The original inspiration behind TrialPositions. Special thanks to Konten for his pioneering work on position assignments and his contributions to the ESO community.
+- DebuffTracker — by @SkullElf: Inspiration for visual design, colour palette and general UI presentation.
   https://www.esoui.com/downloads/info4030.html
 
 3. SOFTWARE LICENSE AND TERMS OF USE – CUSTOM NON-COMMERCIAL LICENSE

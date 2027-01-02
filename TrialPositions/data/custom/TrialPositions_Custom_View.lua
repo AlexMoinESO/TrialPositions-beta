@@ -466,7 +466,7 @@ local function onCustomSlotMouseUp(control, mouseButton, upInside)
                 end,
             })
         end
-        UI:ShowPlayerAssignmentDropdown(control, "Assign " .. positionName .. " (" .. requiredRoleName .. ")", entries)
+        UI:ShowPlayerAssignmentDropdown(control, nil, entries)
     elseif mouseButton == MOUSE_BUTTON_INDEX_RIGHT then
         local currentAssignments = ensureAssignmentTable(trialKey, mechanic)
         local positions = {}

@@ -6,7 +6,7 @@
 ![Language](https://img.shields.io/badge/Language-Lua-000080?logo=lua)
 ![License](https://img.shields.io/badge/License-Non--Commercial-blue)
 ![Development](https://img.shields.io/badge/Development-AI--Assisted-purple)
-![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%201-orange)
+![Version](https://img.shields.io/badge/Version-2.6.0%20Beta%202-orange)
 ![Status](https://img.shields.io/badge/Status-Public%20Beta-orange)
 
 > [!WARNING]
@@ -22,7 +22,7 @@ The addon provides role-aware positions, reusable assignment templates, customiz
 
 Version 2.6.0 introduces encounter-based assignment organization, expanded Trial support, improved management tools and category-aware assignment transfers, building on the performance improvements of version 2.5.0.
 
-## What's New in 2.6.0 Beta 1
+## What's New in 2.6.0
 
 <img align="right" width="270" alt="TrialPositions Beta Preview" src="https://github.com/user-attachments/assets/a3910824-55a6-44e9-876b-ff70942cab2a" />
 
@@ -35,6 +35,8 @@ Version 2.6.0 introduces encounter-based assignment organization, expanded Trial
 - **Refined User Interface** — Redesigned Organize and Bin views, compact rows, context menus, improved dropdown positioning and more consistent dialog behavior.
 - **Standardized Built-In Assignments** — All 38 built-in assignment names have been standardized, with internal assignment IDs separated from display names.
 - **Internal Refactoring** — Lua modules have been reorganized by responsibility, with shared assignment operations and UI components extracted into dedicated modules.
+
+**Beta 2:** Corrected the release identification in-game and in feedback mail, hardened design transfer name/color validation and preserved unique design names through export and re-import. The transfer formats and SavedVariables schema are unchanged. Offline regression testing has been completed; testing in the ESO client remains required.
 
 See the [Changelog](TrialPositions/Changelog.txt) for the complete list of changes, fixes and compatibility notes.
 
@@ -82,10 +84,10 @@ A customizable keybinding for toggling the main window is available in the ESO C
 
 | Item | Beta information |
 |---|---|
-| Version | 2.6.0 Beta 1 |
+| Version | 2.6.0 Beta 2 |
 | Release channel | Public Beta |
-| Date | 2027-01-01 |
-| AddOnVersion | 23067 |
+| Date | 2027-01-02 |
+| AddOnVersion | 23069 |
 | Manifest API target | 101051 |
 | Previous stable version | 2.5.0 |
 | SavedVariables | `TrialPositions_SavedVars` |

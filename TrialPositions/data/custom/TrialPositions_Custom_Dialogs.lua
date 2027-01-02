@@ -238,13 +238,14 @@ local function createButton(parent, text, x, y, width, height, callback, poolUI,
 end
 
 local function createSelectionToolbarButtons(parent, selectAllCallback, clearCallback,
-    poolUI, selectAllPoolKey, clearPoolKey)
+    poolUI, selectAllPoolKey, clearPoolKey, y)
+    y = y or 68
     local clearWidth, selectAllWidth, gap, rightInset = 66, 94, 8, 18
     local rightEdge = parent:GetWidth() - rightInset
-    local clearButton = createButton(parent, "Clear", rightEdge - clearWidth, 68,
+    local clearButton = createButton(parent, "Clear", rightEdge - clearWidth, y,
         clearWidth, 28, clearCallback, poolUI, clearPoolKey)
     local selectAllButton = createButton(parent, "Select all",
-        rightEdge - clearWidth - gap - selectAllWidth, 68,
+        rightEdge - clearWidth - gap - selectAllWidth, y,
         selectAllWidth, 28, selectAllCallback, poolUI, selectAllPoolKey)
     return selectAllButton, clearButton
 end
@@ -586,7 +587,7 @@ local function openMechanicEditor(trialKey, mechanic, initialCategory, returnWin
             return
         end
         start = start or 1
-        local entries = {{header = true, label = "Copy positions from"}}
+        local entries = {}
         local function page(label, index)
             entries[#entries + 1] = {label = label, callback = function()
                 showTemplateMenu(anchor, index)

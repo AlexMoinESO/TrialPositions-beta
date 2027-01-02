@@ -1,4 +1,26 @@
-[2.6.0] — Private Beta — 2027-01-01
+[2.6.0 Beta 2] — Public Beta — 2027-01-02
+---------------------------------------
+
+FIXED
+
+- Display the full v2.6.0 Beta 2 version in the Manage footer and use the
+  correct public Beta channel in feedback mail, matching the manifest.
+- Keep duplicate custom design names within the 40-byte TPD name limit
+  when creating, renaming, importing or restoring designs. Preserve the
+  distinguishing suffix and avoid splitting UTF-8 characters.
+- Reject malformed UTF-8, control characters and markup in imported design
+  names, and reject invalid alpha values when exporting designs.
+
+COMPATIBILITY
+
+- Existing valid TPA / TPCA4 and TPD codes remain supported. The transfer
+  versions and SavedVariables schema are unchanged from Beta 1.
+- Manifest API target remains 101051; AddOnVersion is 23069.
+- Rechecked Lua 5.1 syntax, the manifest, API references and simulated
+  regression workflows using ESOADDONS_AI_Dev_Kit 1.0.
+- Beta: in-game regression testing is still required.
+
+[2.6.0 Beta 1] — Public Beta — 2027-01-01
 -----------------------------------
 
 ADDED
@@ -29,10 +51,17 @@ ADDED
 - Export picker displays categories. Categorized TPA BUNDLE;3 codes retain
   headings on import, including custom headings. Legacy code exports without
   categories for older add-on versions.
-- The Bin displays the original category and preserves category, visibility,
-  list position and saved player assignments on restore.
+- The Bin displays the original category and preserves visibility, list
+  position and saved player assignments on restore. If its custom heading
+  was deleted, the assignment restores to General.
 
 CHANGED
+
+- Separated Organize's selection toolbar and navigation hints, with clear
+  spacing above the assignment list.
+- Removed redundant headings from category, template and player pickers
+  and assignment context menus. Actions and deletion consequences remain
+  explicit, with no empty separator groups.
 
 - Refined Organize with separate trial and category surfaces, fixed
   visibility and order columns, quieter row actions, compact spacing
@@ -66,8 +95,6 @@ CHANGED
 - Cloudrest Portals defaults to General, Kyne's Aegis Positions to Captain Vrol,
   and Sanity's Edge Portals to Exarchanic Yaseyla. Shortened the combined
   Hel Ra heading to Rok'dun & Kai with preference migration.
-- Renamed Lucent Citadel Xoryn(HM) to Positions(HM) in the interface while
-  retaining the stable assignment key for saved data.
 - Grouped Lua modules by responsibility under data/core, data/services,
   data/ui, data/custom and data/themes.
 - Separated existing shared assignment operations (row normalization,
@@ -96,10 +123,10 @@ COMPATIBILITY
   textures and keybindings are preserved. Existing TPA / TPCA4 and TPD codes
   remain readable. Category-aware assignment exports require this Beta or a
   compatible later version.
-- Manifest API target remains 101051; AddOnVersion is 23067.
+- Manifest API target remains 101051; AddOnVersion is 23068.
 - Rebuilt with ESOADDONS_AI_Dev_Kit 1.0; the previous stable AI disclosure
   is preserved byte-for-byte as required for pre-release builds.
-- Private Beta: in-game regression testing is still required.
+- Beta: in-game regression testing is still required.
 
 [2.5.0] — Stable Release — 2026-12-30
 -----------------------------------

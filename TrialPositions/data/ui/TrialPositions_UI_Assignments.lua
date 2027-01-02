@@ -91,12 +91,11 @@ function UI:ShowAssignmentPlayerContextMenu(context)
             if context.onRemove then context.onRemove() end
         end,
     })
-    table.insert(entries, {separator = true})
-
-    table.insert(entries, {label = "Assign " .. playerName .. " to", header = true})
+    local assignStart = #entries
     for _, position in ipairs(positions) do
         local targetIndex = position.index
         if targetIndex ~= context.positionIndex then
+            if #entries == assignStart then table.insert(entries, {separator = true}) end
             local targetRoleLabel = position.requiredRoleLabel or "DD"
             local targetRoleId = position.requiredRoleId
             local roleMismatch = playerRoleId ~= nil
@@ -116,15 +115,15 @@ function UI:ShowAssignmentPlayerContextMenu(context)
         end
     end
 
-    table.insert(entries, {separator = true})
-    table.insert(entries, {label = "Replace " .. tostring(positionName) .. " with", header = true})
+    local replaceStart = #entries
     for _, candidate in ipairs(candidates) do
         if candidate.name ~= playerName then
+            if #entries == replaceStart then table.insert(entries, {separator = true}) end
             local candidateName = candidate.name
             local candidateLabel, tone = formatManualAssignmentCandidate(
                 candidate, currentRequiredRoleId, currentRequiredRoleLabel)
             table.insert(entries, {
-                label = candidateLabel,
+                label = "Replace with " .. candidateLabel,
                 tone = tone,
                 disabled = currentLocked or lockedPlayers[candidateName] == true,
                 callback = function()
@@ -151,7 +150,7 @@ function UI:ShowAssignmentPlayerContextMenu(context)
         end,
     })
 
-    self:ShowThemedMenu(context.anchorControl or GuiRoot, entries, {width = 320})
+    self:ShowThemedMenu(context.anchorControl or GuiRoot, entries, {width = 380})
     return true
 end
 
@@ -383,8 +382,7 @@ local function onSlotMouseUp(control, button, upInside)
                     end,
                 })
             end
-            self:ShowPlayerAssignmentDropdown(control,
-                "Assign [" .. requiredRoleLabel .. " slot]", entries)
+            self:ShowPlayerAssignmentDropdown(control, nil, entries)
         end
         return
     end

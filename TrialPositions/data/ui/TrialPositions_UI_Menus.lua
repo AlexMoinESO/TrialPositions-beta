@@ -279,7 +279,6 @@ function UI:ShowThemedMenu(anchorControl, entries, options)
 end
 
 local ASSIGNMENT_PLAYER_MENU_WIDTH = 330
-local ASSIGNMENT_PLAYER_MENU_HEADER_HEIGHT = 29
 local ASSIGNMENT_PLAYER_MENU_ROW_HEIGHT = 28
 local ASSIGNMENT_PLAYER_MENU_PADDING = 5
 
@@ -366,22 +365,7 @@ local function ensurePlayerAssignmentMenu(self)
     bg:SetAnchorFill(menu)
     bg:SetEdgeTexture(nil, 1, 1, 1)
 
-    local header = wm:CreateControl(nil, menu, CT_BACKDROP)
-    header:SetDimensions(ASSIGNMENT_PLAYER_MENU_WIDTH - (ASSIGNMENT_PLAYER_MENU_PADDING * 2), ASSIGNMENT_PLAYER_MENU_HEADER_HEIGHT)
-    header:SetAnchor(TOPLEFT, menu, TOPLEFT, ASSIGNMENT_PLAYER_MENU_PADDING, ASSIGNMENT_PLAYER_MENU_PADDING)
-    header:SetEdgeTexture(nil, 1, 1, 1)
-
-    local title = wm:CreateControl(nil, header, CT_LABEL)
-    title:SetAnchor(TOPLEFT, header, TOPLEFT, 7, 0)
-    title:SetAnchor(BOTTOMRIGHT, header, BOTTOMRIGHT, -5, 0)
-    title:SetFont(getThemedFont("MEDIUM_FONT", 14))
-    title:SetHorizontalAlignment(TEXT_ALIGN_LEFT)
-    title:SetVerticalAlignment(TEXT_ALIGN_CENTER)
-    title:SetMouseEnabled(false)
-
     menu.bg = bg
-    menu.header = header
-    menu.title = title
     self.playerAssignmentMenu = menu
     self.playerAssignmentMenuRows = {}
     self:RegisterScalableMenu(menu)
@@ -398,7 +382,8 @@ local function ensurePlayerAssignmentMenu(self)
     return menu
 end
 
-function UI:ShowPlayerAssignmentDropdown(anchorControl, title, entries)
+-- Keep the existing call signature; the clicked position already identifies the picker.
+function UI:ShowPlayerAssignmentDropdown(anchorControl, _title, entries)
     if not anchorControl then return end
     if self.playerAssignmentMenuOpen and self.playerAssignmentMenu
         and not self.playerAssignmentMenu:IsHidden()
@@ -419,21 +404,17 @@ function UI:ShowPlayerAssignmentDropdown(anchorControl, title, entries)
     end
 
     self:SetWindowSurfaceOpacity(menu.bg, palette.background, palette.backgroundEdge)
-    self:SetWindowSurfaceOpacity(menu.header, palette.header, palette.headerEdge)
-    menu.title:SetText(title or "Assign player")
-    menu.title:SetColor(unpack(palette.title))
 
     local padding = ASSIGNMENT_PLAYER_MENU_PADDING
     local rowStep = ASSIGNMENT_PLAYER_MENU_ROW_HEIGHT + 1
-    local height = padding * 2 + ASSIGNMENT_PLAYER_MENU_HEADER_HEIGHT + 3
-        + (#visibleEntries * rowStep) - 1
+    local height = padding * 2 + (#visibleEntries * rowStep) - 1
     menu:SetDimensions(ASSIGNMENT_PLAYER_MENU_WIDTH, height)
 
     for index, entry in ipairs(visibleEntries) do
         local row = ensurePlayerAssignmentMenuRow(self, index)
         local button = row.button
         button:ClearAnchors()
-        button:SetAnchor(TOPLEFT, menu, TOPLEFT, padding, padding + ASSIGNMENT_PLAYER_MENU_HEADER_HEIGHT + 3 + ((index - 1) * rowStep))
+        button:SetAnchor(TOPLEFT, menu, TOPLEFT, padding, padding + ((index - 1) * rowStep))
         button:SetDimensions(ASSIGNMENT_PLAYER_MENU_WIDTH - (padding * 2), ASSIGNMENT_PLAYER_MENU_ROW_HEIGHT)
         button.entry = entry
         button.palette = palette
